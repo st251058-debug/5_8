@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minimal Smash Strike</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --platform-color: #334155;
+            --p1-color: #38bdf8;
+            --p2-color: #fb7185;
+            --text-color: #f8fafc;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            background-color: var(--bg-color);
+            font-family: 'Segoe UI', sans-serif;
+            color: var(--text-color);
+            overflow: hidden;
+            user-select: none;
+        }
+
+        #game-container {
+            position: relative;
+            box-shadow: 0 0 50px rgba(0,0,0,0.5);
+            border: 2px solid #1e293b;
+            border-radius: 8px;
+        }
+
+        canvas {
+            background: linear-gradient(to bottom, #1e293b, #0f172a);
+            display: block;
+        }
+
+        .ui-layer {
+            position: absolute;
+            top: 20px;
+            width: 100%;
+            display: flex;
+            justify-content: space-around;
+            pointer-events: none;
+        }
+
+        .player-info {
+            text-align: center;
+            background: rgba(15, 23, 42, 0.8);
+            padding: 10px 20px;
+            border-radius: 12px;
+            min-width: 120px;
+            border-bottom: 4px solid transparent;
+        }
+
+        .p1-info { border-color: var(--p1-color); }
+        .p2-info { border-color: var(--p2-color); }
+
+        .percentage {
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin: 0;
+        }
+
+        .label {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            opacity: 0.8;
+        }
+
+        .controls-hint {
+            position: absolute;
+            bottom: 20px;
+            font-size: 0.9rem;
+            color: #64748b;
+            text-align: center;
+        }
+
+        .overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.9);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+
+        .hidden { display: none; }
+
+        button {
+            background: var(--p1-color);
+            color: #0f172a;
+            border: none;
+            padding: 12px 30px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+
+        button:active { transform: scale(0.95); }
+
+        .knockout-msg {
+            position: absolute;
+            font-size: 4rem;
+            font-weight: 900;
+            color: #f43f5e;
+            text-shadow: 0 0 20px rgba(244, 63, 94, 0.5);
+            pointer-events: none;
+            animation: pop 0.5s ease-out forwards;
+        }
+
+        @keyframes pop {
+            0% { transform: scale(0.5); opacity: 0; }
+            50% { transform: scale(1.2); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <canvas id="gameCanvas"></canvas>
+        
+        <div class="ui-layer">
+            <div class="player-info p1-info">
+                <div class="label">Player 1</div>
+                <div id="p1-percent" class="percentage">0%</div>
+            </div>
+            <div class="player-info p2-info">
+                <div class="label">CPU (P2)</div>
+                <div id="p2-percent" class="percentage">0%</div>
+            </div>
+        </div>
+
+        <div id="start-screen" class="overlay">
+            <h1>SMASH STRIKE</h1>
+            <p>相手を画面外に吹き飛ばせ！</p>
+            <button onclick="startGame()">BATTLE START</button>
+        </div>
+
+        <div id="result-screen" class="overlay hidden">
+            <h2 id="winner-text">PLAYER 1 WINS!</h2>
+            <button onclick="startGame()">REMATCH</button>
+        </div>
+    </div>
+
+    <div class="controls-hint">
+        MOVE: ARROWS | JUMP: UP | ATTACK: Z | SPECIAL: X
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const p1PercentEl = document.getElementById('p1-percent');
+        const p2PercentEl = document.getElementById('p2-percent');
+
+        // Game Configuration
+        canvas.width = 800;
+        canvas.height = 500;
+        const GRAVITY = 0.6;
+        const FRICTION = 0.85;
+        const STAGE_X = 150;
+        const STAGE_Y = 350;
+        const STAGE_W = 500;
+        const STAGE_H = 20;
+
+        let gameActive = false;
+        let particles = [];
+        let hitEffects = [];
+
+        class Fighter {
+            constructor(x, y, color, isCPU = false) {
+                this.x = x;
+                this.y = y;
+                this.width = 30;
+                this.height = 40;
+                this.color = color;
+                this.vx = 0;
+                this.vy = 0;
+                this.percent = 0;
+                this.isGrounded = false;
+                this.facing = 1; // 1: Right, -1: Left
+                this.isCPU = isCPU;
+                this.attackCooldown = 0;
+                this.isAttacking = false;
+                this.attackType = 'normal'; // 'normal' or 'special'
+                this.stocks = 3;
+                this.jumpCount = 0;
+            }
+
+            update() {
+                // Apply Gravity
+                this.vy += GRAVITY;
+                this.vx *= FRICTION;
+
+                this.x += this.vx;
+                this.y += this.vy;
+
+                // Stage Collision
+                this.isGrounded = false;
+                if (this.vy >= 0 && 
+                    this.y + this.height >= STAGE_Y && 
+                    this.y + this.height <= STAGE_Y + STAGE_H + 10 &&
+                    this.x + this.width > STAGE_X && 
+                    this.x < STAGE_X + STAGE_W) {
+                    this.y = STAGE_Y - this.height;
+                    this.vy = 0;
+                    this.isGrounded = true;
+                    this.jumpCount = 0;
+                }
+
+                // Off-screen Check (Blast Zones)
+                if (this.x < -100 || this.x > canvas.width + 100 || 
+                    this.y < -150 || this.y > canvas.height + 150) {
+                    this.respawn();
+                }
+
+                if (this.attackCooldown > 0) this.attackCooldown--;
+                if (this.attackCooldown < 10) this.isAttacking = false;
+
+                if (this.isCPU && gameActive) this.updateAI();
+            }
+
+            updateAI() {
+                const target = p1;
+                const dist = target.x - this.x;
+
+                // Move toward player
+                if (Math.abs(dist) > 40) {
+                    this.vx += dist > 0 ? 0.8 : -0.8;
+                    this.facing = dist > 0 ? 1 : -1;
+                }
+
+                // Jump if below platform
+                if (this.y > STAGE_Y && this.jumpCount < 2) {
+                    this.jump();
+                }
+
+                // Random Attack
+                if (Math.abs(dist) < 60 && Math.abs(this.y - target.y) < 50 && this.attackCooldown === 0) {
+                    this.attack(Math.random() > 0.3 ? 'normal' : 'special');
+                }
+            }
+
+            jump() {
+                if (this.jumpCount < 2) {
+                    this.vy = -12;
+                    this.jumpCount++;
+                    createParticles(this.x + this.width/2, this.y + this.height, this.color, 5);
+                }
+            }
+
+            attack(type) {
+                if (this.attackCooldown > 0) return;
+                
+                this.isAttacking = true;
+                this.attackType = type;
+                this.attackCooldown = type === 'normal' ? 20 : 50;
+                
+                const opponent = this === p1 ? p2 : p1;
+                const range = type === 'normal' ? 50 : 90;
+                const damage = type === 'normal' ? 5 : 15;
+                const knockbackBase = type === 'normal' ? 7 : 18;
+
+                // Attack visual start
+                if (type === 'special') {
+                    // Charge effect
+                    createParticles(this.x + 15, this.y + 20, '#fff', 15, 2);
+                }
+
+                // Hit detection
+                const hitX = this.facing === 1 ? this.x + this.width : this.x - range;
+                const boxX = this.facing === 1 ? this.x + this.width : this.x - range;
+                
+                if (boxX < opponent.x + opponent.width &&
+                    boxX + range > opponent.x &&
+                    this.y < opponent.y + opponent.height &&
+                    this.y + this.height > opponent.y) {
+                    
+                    opponent.percent += damage;
+                    const kb = (opponent.percent / 10) + knockbackBase;
+                    opponent.vx = this.facing * kb;
+                    opponent.vy = -kb / 3;
+                    
+                    updateUI();
+                    
+                    // Hit effects based on type
+                    if (type === 'normal') {
+                        createHitEffect(opponent.x + 15, opponent.y + 20, 'spark');
+                        createParticles(opponent.x + 15, opponent.y + 20, opponent.color, 8);
+                    } else {
+                        createHitEffect(opponent.x + 15, opponent.y + 20, 'blast');
+                        createParticles(opponent.x + 15, opponent.y + 20, '#fff', 20, 3);
+                        createParticles(opponent.x + 15, opponent.y + 20, opponent.color, 15, 4);
+                    }
+                }
+            }
+
+            respawn() {
+                this.x = canvas.width / 2 + (this === p1 ? -100 : 100);
+                this.y = 100;
+                this.vx = 0;
+                this.vy = 0;
+                this.percent = 0;
+                updateUI();
+                showKO();
+            }
+
+            draw() {
+                ctx.save();
+                
+                // Trail
+                if (Math.abs(this.vx) > 12) {
+                    ctx.fillStyle = this.color;
+                    ctx.globalAlpha = 0.2;
+                    ctx.fillRect(this.x - this.vx * 2, this.y, this.width, this.height);
+                    ctx.globalAlpha = 0.4;
+                    ctx.fillRect(this.x - this.vx, this.y, this.width, this.height);
+                }
+
+                // Body
+                ctx.fillStyle = this.color;
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = this.color;
+                ctx.fillRect(this.x, this.y, this.width, this.height);
+
+                // Eyes
+                ctx.fillStyle = '#fff';
+                const eyeX = this.facing === 1 ? this.x + 20 : this.x + 5;
+                ctx.fillRect(eyeX, this.y + 10, 5, 5);
+
+                // Attack Visuals
+                if (this.isAttacking) {
+                    ctx.lineWidth = 4;
+                    if (this.attackType === 'normal') {
+                        // Normal attack arc
+                        ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+                        ctx.beginPath();
+                        const arcX = this.facing === 1 ? this.x + this.width : this.x;
+                        ctx.arc(arcX, this.y + 20, 40, -Math.PI/3, Math.PI/3, this.facing === -1);
+                        ctx.stroke();
+                    } else {
+                        // Special attack: Energy burst
+                        ctx.strokeStyle = this.color;
+                        ctx.shadowBlur = 25;
+                        ctx.beginPath();
+                        const arcX = this.facing === 1 ? this.x + this.width : this.x;
+                        ctx.moveTo(arcX, this.y - 10);
+                        ctx.lineTo(arcX + 80 * this.facing, this.y + 20);
+                        ctx.lineTo(arcX, this.y + 50);
+                        ctx.stroke();
+                        
+                        // Ring around body
+                        ctx.beginPath();
+                        ctx.arc(this.x + 15, this.y + 20, 45, 0, Math.PI * 2);
+                        ctx.strokeStyle = 'white';
+                        ctx.lineWidth = 2;
+                        ctx.stroke();
+                    }
+                }
+
+                ctx.restore();
+            }
+        }
+
+        let p1, p2;
+
+        function startGame() {
+            p1 = new Fighter(200, 300, '#38bdf8');
+            p2 = new Fighter(570, 300, '#fb7185', true);
+            particles = [];
+            hitEffects = [];
+            gameActive = true;
+            updateUI();
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('result-screen').classList.add('hidden');
+            requestAnimationFrame(gameLoop);
+        }
+
+        function updateUI() {
+            p1PercentEl.textContent = `${Math.floor(p1.percent)}%`;
+            p2PercentEl.textContent = `${Math.floor(p2.percent)}%`;
+            const p1Red = Math.min(255, p1.percent * 2);
+            p1PercentEl.style.color = `rgb(255, ${255-p1Red}, ${255-p1Red})`;
+            const p2Red = Math.min(255, p2.percent * 2);
+            p2PercentEl.style.color = `rgb(255, ${255-p2Red}, ${255-p2Red})`;
+        }
+
+        function showKO() {
+            const ko = document.createElement('div');
+            ko.className = 'knockout-msg';
+            ko.textContent = 'K.O.';
+            ko.style.left = '50%';
+            ko.style.top = '40%';
+            ko.style.transform = 'translate(-50%, -50%)';
+            document.getElementById('game-container').appendChild(ko);
+            setTimeout(() => ko.remove(), 1000);
+        }
+
+        function createParticles(x, y, color, count, speed = 1) {
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x, y,
+                    vx: (Math.random() - 0.5) * 10 * speed,
+                    vy: (Math.random() - 0.5) * 10 * speed,
+                    life: 1,
+                    color: color,
+                    size: Math.random() * 4 + 2
+                });
+            }
+        }
+
+        function createHitEffect(x, y, type) {
+            hitEffects.push({
+                x, y, type,
+                life: 1.0,
+                maxLife: 1.0
+            });
+        }
+
+        const keys = {};
+        window.addEventListener('keydown', e => {
+            keys[e.code] = true;
+            if (!gameActive) return;
+            if (e.code === 'ArrowUp') p1.jump();
+            if (e.code === 'KeyZ') p1.attack('normal');
+            if (e.code === 'KeyX') p1.attack('special');
+        });
+        window.addEventListener('keyup', e => keys[e.code] = false);
+
+        function handleInput() {
+            if (keys['ArrowLeft']) {
+                p1.vx -= 1.2;
+                p1.facing = -1;
+            }
+            if (keys['ArrowRight']) {
+                p1.vx += 1.2;
+                p1.facing = 1;
+            }
+        }
+
+        function gameLoop() {
+            if (!gameActive) return;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw Stage
+            ctx.fillStyle = '#334155';
+            ctx.shadowBlur = 20;
+            ctx.shadowColor = '#000';
+            ctx.fillRect(STAGE_X, STAGE_Y, STAGE_W, STAGE_H);
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(STAGE_X, STAGE_Y, STAGE_W, 4);
+
+            handleInput();
+
+            [p1, p2].forEach(f => {
+                f.update();
+                f.draw();
+            });
+
+            // Hit Effects Drawing
+            for (let i = hitEffects.length - 1; i >= 0; i--) {
+                const h = hitEffects[i];
+                h.life -= 0.1;
+                if (h.life <= 0) {
+                    hitEffects.splice(i, 1);
+                    continue;
+                }
+
+                ctx.save();
+                ctx.globalAlpha = h.life;
+                if (h.type === 'spark') {
+                    ctx.strokeStyle = '#fff';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(h.x - 20, h.y - 20); ctx.lineTo(h.x + 20, h.y + 20);
+                    ctx.moveTo(h.x + 20, h.y - 20); ctx.lineTo(h.x - 20, h.y + 20);
+                    ctx.stroke();
+                } else {
+                    // Large Blast Flash
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+                    ctx.shadowBlur = 40;
+                    ctx.shadowColor = '#fff';
+                    // Cross shape
+                    ctx.fillRect(h.x - 50 * h.life, h.y - 2, 100 * h.life, 4);
+                    ctx.fillRect(h.x - 2, h.y - 50 * h.life, 4, 100 * h.life);
+                    // Circle flash
+                    ctx.beginPath();
+                    ctx.arc(h.x, h.y, 40 * (1 - h.life), 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+
+            // Particles Drawing
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life -= 0.03;
+                if (p.life <= 0) {
+                    particles.splice(i, 1);
+                    continue;
+                }
+                ctx.save();
+                ctx.globalAlpha = p.life;
+                ctx.fillStyle = p.color;
+                ctx.fillRect(p.x, p.y, p.size, p.size);
+                ctx.restore();
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.onload = () => {
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        };
+    </script>
+</body>
+</html>
