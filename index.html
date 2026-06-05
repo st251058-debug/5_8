@@ -3,14 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Minimal Smash Strike</title>
+    <title>Smash Strike - Special Fighter Edition</title>
     <style>
         :root {
-            --bg-color: #0f172a;
-            --platform-color: #334155;
-            --p1-color: #38bdf8;
-            --p2-color: #fb7185;
+            --bg-color: #04060f;
+            --container-bg: rgba(10, 15, 30, 0.7);
+            --border-color: rgba(255, 255, 255, 0.06);
+            --p1-neon: #ff4757;
+            --p2-neon: #00d2d3;
             --text-color: #f8fafc;
+            --accent-color: #6366f1;
         }
 
         body {
@@ -22,7 +24,10 @@
             justify-content: center;
             height: 100vh;
             background-color: var(--bg-color);
-            font-family: 'Segoe UI', sans-serif;
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.18) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(255, 71, 87, 0.12) 0px, transparent 50%);
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
             color: var(--text-color);
             overflow: hidden;
             user-select: none;
@@ -30,290 +35,1731 @@
 
         #game-container {
             position: relative;
-            box-shadow: 0 0 50px rgba(0,0,0,0.5);
-            border: 2px solid #1e293b;
-            border-radius: 8px;
+            box-shadow: 0 0 80px rgba(0, 0, 0, 0.9), 0 0 30px rgba(99, 102, 241, 0.15);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            overflow: hidden;
+            background: #060913;
         }
 
         canvas {
-            background: linear-gradient(to bottom, #1e293b, #0f172a);
+            background: linear-gradient(to bottom, #060915, #010206);
             display: block;
         }
 
+        /* 試合中UIレイヤー */
         .ui-layer {
             position: absolute;
-            top: 20px;
+            top: 24px;
             width: 100%;
             display: flex;
             justify-content: space-around;
             pointer-events: none;
+            z-index: 5;
         }
 
         .player-info {
             text-align: center;
-            background: rgba(15, 23, 42, 0.8);
-            padding: 10px 20px;
-            border-radius: 12px;
-            min-width: 120px;
-            border-bottom: 4px solid transparent;
+            background: rgba(8, 12, 24, 0.8);
+            padding: 14px 28px;
+            border-radius: 16px;
+            min-width: 180px;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            border-top: 4px solid transparent;
+            backdrop-filter: blur(16px);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
         }
 
-        .p1-info { border-color: var(--p1-color); }
-        .p2-info { border-color: var(--p2-color); }
+        .p1-info { 
+            border-top-color: var(--p1-color, var(--p1-neon)); 
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5), 0 0 15px rgba(255, 71, 87, 0.05);
+        }
+        .p2-info { 
+            border-top-color: var(--p2-color, var(--p2-neon)); 
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5), 0 0 15px rgba(0, 210, 211, 0.05);
+        }
+
+        @keyframes danger-pulse {
+            0% { box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5), 0 0 5px rgba(255, 71, 87, 0.2); border-color: rgba(255, 71, 87, 0.3); }
+            50% { box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5), 0 0 25px rgba(255, 71, 87, 0.6); border-color: rgba(255, 71, 87, 0.8); }
+            100% { box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5), 0 0 5px rgba(255, 71, 87, 0.2); border-color: rgba(255, 71, 87, 0.3); }
+        }
+
+        .player-info.danger {
+            animation: danger-pulse 1s infinite alternate;
+        }
 
         .percentage {
-            font-size: 2.5rem;
-            font-weight: 800;
+            font-size: 3rem;
+            font-weight: 900;
             margin: 0;
+            text-shadow: 0 4px 12px rgba(0,0,0,0.7);
+            font-family: 'Impact', 'Arial Black', sans-serif;
+            letter-spacing: -1.5px;
+            line-height: 1.1;
+            transition: color 0.2s;
         }
 
         .label {
-            font-size: 0.8rem;
+            font-size: 0.72rem;
             text-transform: uppercase;
+            letter-spacing: 2px;
+            opacity: 0.5;
+            font-weight: 700;
+            color: #94a3b8;
+        }
+
+        .fighter-name-label {
+            font-size: 0.9rem;
+            font-weight: 800;
+            color: #e2e8f0;
+            margin-top: 2px;
+            margin-bottom: 4px;
+            letter-spacing: 1.5px;
+            text-shadow: 0 0 8px rgba(255, 255, 255, 0.15);
+        }
+
+        .stocks {
+            font-size: 1.15rem;
+            margin-top: 4px;
+            letter-spacing: 4px;
+            line-height: 1;
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.6));
+        }
+
+        .ult-status {
+            font-size: 0.85rem;
+            font-weight: 900;
+            letter-spacing: 2px;
+            margin-top: 8px;
+            text-transform: uppercase;
+            padding: 4px 14px;
+            border-radius: 20px;
+            transition: all 0.25s ease;
+            box-shadow: 0 0 10px rgba(255,255,255,0.03);
+            border: 1.5px solid transparent;
+            width: 100%;
+            box-sizing: border-box;
+            text-align: center;
+        }
+        
+        .ult-status.ready {
+            background: rgba(16, 185, 129, 0.15);
+            color: #10b981;
+            border-color: rgba(16, 185, 129, 0.4);
+            text-shadow: 0 0 10px rgba(16, 185, 129, 0.6);
+            animation: ready-pulse 1.5s infinite alternate;
+        }
+
+        .ult-status.charging {
+            background: rgba(239, 68, 68, 0.08);
+            color: #f87171;
+            border-color: rgba(239, 68, 68, 0.15);
+        }
+
+        @keyframes ready-pulse {
+            0% { box-shadow: 0 0 5px rgba(16, 185, 129, 0.2); transform: scale(1); }
+            100% { box-shadow: 0 0 20px rgba(16, 185, 129, 0.7); transform: scale(1.02); }
+        }
+
+        .cooldown-container {
+            width: 100%;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 2px;
+            margin-top: 10px;
+            overflow: hidden;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+        
+        .cooldown-container.active {
+            opacity: 1;
+        }
+        
+        .cooldown-bar {
+            height: 100%;
+            width: 100%;
+            background: var(--accent-color);
+            transform-origin: left;
+            transform: scaleX(0);
+        }
+
+        /* アベンジャー用のリベンジゲージスタイル */
+        .revenge-container {
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 3px;
+            margin-top: 8px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 71, 87, 0.15);
+            box-shadow: 0 0 8px rgba(255, 71, 87, 0.1);
+            display: none;
+        }
+
+        .revenge-container.active {
+            display: block;
+        }
+
+        .revenge-bar {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(to right, #ff4757, #ff6b81);
+            transform-origin: left;
+            transform: scaleX(0);
+            transition: transform 0.25s ease-out;
+        }
+
+        .adapt-indicator {
+            font-size: 0.75rem;
+            font-weight: 800;
+            color: #00d2d3;
             letter-spacing: 1px;
-            opacity: 0.8;
+            margin-top: 6px;
+            text-shadow: 0 0 8px rgba(0, 210, 211, 0.3);
+            display: none;
+        }
+
+        .adapt-indicator.active {
+            display: block;
+        }
+
+        .ingame-menu-btn {
+            position: absolute;
+            top: 24px;
+            right: 24px;
+            background: rgba(10, 15, 30, 0.6);
+            color: var(--text-color);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 8px 18px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            border-radius: 8px;
+            cursor: pointer;
+            z-index: 8;
+            transition: all 0.2s;
+            backdrop-filter: blur(12px);
+        }
+
+        .ingame-menu-btn:hover {
+            background: rgba(99, 102, 241, 0.2);
+            border-color: var(--accent-color);
+            box-shadow: 0 0 15px rgba(99, 102, 241, 0.35);
         }
 
         .controls-hint {
             position: absolute;
             bottom: 20px;
-            font-size: 0.9rem;
-            color: #64748b;
+            font-size: 0.85rem;
+            color: #475569;
             text-align: center;
+            font-weight: 600;
+            letter-spacing: 1px;
+            text-shadow: 0 2px 5px rgba(0,0,0,0.6);
         }
 
         .overlay {
             position: absolute;
             inset: 0;
-            background: rgba(15, 23, 42, 0.9);
+            background: rgba(6, 8, 17, 0.95);
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
             z-index: 10;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            overflow-y: auto;
+            padding: 30px;
+            box-sizing: border-box;
+            backdrop-filter: blur(24px);
         }
 
-        .hidden { display: none; }
+        .hidden { 
+            opacity: 0;
+            pointer-events: none;
+            transform: scale(1.05);
+        }
 
-        button {
-            background: var(--p1-color);
-            color: #0f172a;
-            border: none;
-            padding: 12px 30px;
-            font-size: 1.2rem;
-            font-weight: bold;
-            border-radius: 8px;
+        .menu-title-area {
+            text-align: center;
+            margin-bottom: 24px;
+        }
+
+        .menu-title {
+            font-size: 3.5rem;
+            font-weight: 900;
+            margin: 0;
+            background: linear-gradient(135deg, #38bdf8 10%, #818cf8 50%, #fb7185 90%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 50px rgba(99, 102, 241, 0.3);
+            letter-spacing: 4px;
+            text-transform: uppercase;
+        }
+
+        .menu-subtitle {
+            font-size: 0.95rem;
+            color: #51627c;
+            margin: 6px 0 0 0;
+            letter-spacing: 2.5px;
+            font-weight: 500;
+        }
+
+        .setup-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+            width: 100%;
+            max-width: 1100px;
+            margin-bottom: 30px;
+        }
+
+        .setup-card {
+            background: var(--container-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 18px;
+            padding: 22px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(12px);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .setup-card:hover {
+            border-color: rgba(99, 102, 241, 0.25);
+            box-shadow: 0 15px 45px rgba(99, 102, 241, 0.1);
+            transform: translateY(-2px);
+        }
+
+        .setup-card h3 {
+            margin: 0 0 16px 0;
+            font-size: 1rem;
+            color: #e2e8f0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            width: 100%;
+            text-align: center;
+            padding-bottom: 12px;
+            letter-spacing: 1.5px;
+            font-weight: 800;
+        }
+
+        .option-btn {
+            background: rgba(30, 41, 59, 0.4);
+            color: #94a3b8;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            padding: 12px 16px;
+            margin: 4px 0;
+            width: 100%;
+            font-size: 0.85rem;
+            font-weight: 700;
+            border-radius: 12px;
             cursor: pointer;
-            transition: transform 0.1s;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
         }
 
-        button:active { transform: scale(0.95); }
+        .option-btn:hover {
+            background: rgba(30, 41, 59, 0.8);
+            color: #f1f5f9;
+            border-color: rgba(255, 255, 255, 0.12);
+        }
+
+        .option-btn.selected {
+            background: linear-gradient(135deg, #6366f1, #4f46e5);
+            color: #ffffff;
+            border-color: #818cf8;
+            box-shadow: 0 0 20px rgba(99, 102, 241, 0.45);
+        }
+
+        .fighter-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            width: 100%;
+            margin-bottom: 12px;
+        }
+
+        .fighter-btn {
+            background: rgba(15, 23, 42, 0.5);
+            color: #52637a;
+            border: 1.5px solid rgba(255, 255, 255, 0.04);
+            padding: 10px 4px;
+            font-size: 0.78rem;
+            font-weight: 800;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            text-align: center;
+        }
+
+        .fighter-btn:hover {
+            background: rgba(30, 41, 59, 0.7);
+            color: #a0aec0;
+        }
+
+        .fighter-btn.selected {
+            color: #fff;
+            border-color: var(--character-selected-color, var(--accent-color));
+            background: rgba(15, 23, 42, 0.85);
+            box-shadow: 0 0 18px var(--character-selected-color-alpha, rgba(99, 102, 241, 0.25));
+        }
+
+        .palette-title {
+            font-size: 0.75rem;
+            color: #4b5a72;
+            margin-top: 8px;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            font-weight: 800;
+            width: 100%;
+            text-align: left;
+            border-top: 1px solid rgba(255, 255, 255, 0.03);
+            padding-top: 10px;
+        }
+
+        .color-palette {
+            display: flex;
+            justify-content: flex-start;
+            gap: 12px;
+            width: 100%;
+            padding: 2px 0;
+        }
+
+        .color-bubble {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid rgba(0, 0, 0, 0.5);
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            box-shadow: inset 0 2px 4px rgba(255,255,255,0.2), 0 2px 6px rgba(0,0,0,0.3);
+        }
+
+        .color-bubble:hover {
+            transform: scale(1.18);
+        }
+
+        .color-bubble.selected {
+            transform: scale(1.3);
+            border-color: #ffffff;
+            box-shadow: 0 0 16px var(--bubble-glow-color, #ffffff);
+            z-index: 2;
+        }
+
+        .info-panel {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.35);
+            border-radius: 12px;
+            padding: 10px 12px;
+            margin-top: auto;
+            box-sizing: border-box;
+            border: 1px solid rgba(255, 255, 255, 0.01);
+        }
+
+        .info-panel p {
+            margin: 4px 0;
+            font-size: 0.72rem;
+            color: #8a9bb4;
+            line-height: 1.4;
+        }
+
+        .info-panel strong {
+            color: #e2e8f0;
+        }
+
+        .start-battle-btn {
+            background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+            color: #ffffff;
+            border: none;
+            padding: 18px 64px;
+            font-size: 1.4rem;
+            font-weight: 800;
+            border-radius: 40px;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            letter-spacing: 3px;
+            box-shadow: 0 12px 35px rgba(99, 102, 241, 0.4);
+            margin-top: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .start-battle-btn:hover {
+            transform: translateY(-3px) scale(1.03);
+            box-shadow: 0 18px 45px rgba(99, 102, 241, 0.55);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+
+        .start-battle-btn:active {
+            transform: translateY(1px) scale(0.97);
+        }
 
         .knockout-msg {
             position: absolute;
-            font-size: 4rem;
+            font-size: 4.5rem;
             font-weight: 900;
-            color: #f43f5e;
-            text-shadow: 0 0 20px rgba(244, 63, 94, 0.5);
+            color: #ff4757;
+            text-shadow: 0 0 25px rgba(255, 71, 87, 0.6);
             pointer-events: none;
-            animation: pop 0.5s ease-out forwards;
+            font-style: italic;
+            font-family: 'Impact', 'Arial Black', sans-serif;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            animation: pop 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
         }
 
         @keyframes pop {
-            0% { transform: scale(0.5); opacity: 0; }
-            50% { transform: scale(1.2); opacity: 1; }
-            100% { transform: scale(1); opacity: 1; }
+            0% { transform: scale(0.4) rotate(-5deg); opacity: 0; }
+            50% { transform: scale(1.15) rotate(3deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
         }
     </style>
 </head>
 <body>
 
     <div id="game-container">
-        <canvas id="gameCanvas"></canvas>
-        
+        <!-- 試合中UI層 -->
         <div class="ui-layer">
-            <div class="player-info p1-info">
-                <div class="label">Player 1</div>
+            <div id="p1-info-card" class="player-info p1-info">
+                <div class="label" id="p1-label">Player 1</div>
+                <div class="fighter-name-label" id="p1-fighter-name">BRAWLER</div>
                 <div id="p1-percent" class="percentage">0%</div>
+                <div id="p1-stocks" class="stocks">⭐⭐⭐</div>
+                
+                <!-- わかりやすいウルトのステータスランプ（秒数カウントのみ） -->
+                <div id="p1-ult-status" class="ult-status ready">READY</div>
+                
+                <div class="cooldown-container">
+                    <div id="p1-cooldown-bar" class="cooldown-bar"></div>
+                </div>
+                <!-- AVENGER専用リベンジゲージ -->
+                <div id="p1-revenge-container" class="revenge-container">
+                    <div id="p1-revenge-bar" class="revenge-bar"></div>
+                </div>
             </div>
-            <div class="player-info p2-info">
-                <div class="label">CPU (P2)</div>
+            
+            <div id="p2-info-card" class="player-info p2-info">
+                <div class="label" id="p2-label">CPU (P2)</div>
+                <div class="fighter-name-label" id="p2-fighter-name">SPEEDSTER</div>
                 <div id="p2-percent" class="percentage">0%</div>
+                <div id="p2-stocks" class="stocks">⭐⭐⭐</div>
+                
+                <!-- わかりやすいウルトのステータスランプ（秒数カウントのみ） -->
+                <div id="p2-ult-status" class="ult-status ready">READY</div>
+                
+                <div class="cooldown-container">
+                    <div id="p2-cooldown-bar" class="cooldown-bar"></div>
+                </div>
+                <!-- AVENGER専用リベンジゲージ -->
+                <div id="p2-revenge-container" class="revenge-container">
+                    <div id="p2-revenge-bar" class="revenge-bar"></div>
+                </div>
+                <!-- CPU成長システム表示 -->
+                <div id="cpu-adapt-level" class="adapt-indicator">ADAPT: 0%</div>
             </div>
         </div>
 
-        <div id="start-screen" class="overlay">
-            <h1>SMASH STRIKE</h1>
-            <p>相手を画面外に吹き飛ばせ！</p>
-            <button onclick="startGame()">BATTLE START</button>
+        <button id="quick-menu-btn" class="ingame-menu-btn hidden" onclick="togglePause()">MENU (ESC)</button>
+
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- メインメニュー -->
+        <div id="menu-screen" class="overlay">
+            <div class="menu-title-area">
+                <h1 class="menu-title">Smash Strike</h1>
+                <p class="menu-subtitle">個性豊かな5体のファイターでコンボを叩き込め！</p>
+            </div>
+            
+            <div class="setup-grid">
+                <!-- モードセレクト ＆ CPU難易度 -->
+                <div class="setup-card">
+                    <h3>GAME MODE</h3>
+                    <button class="option-btn selected" id="mode-vs-btn" onclick="selectMode('vs')">VS CPU</button>
+                    <button class="option-btn" id="mode-tr-btn" onclick="selectMode('training')">TRAINING</button>
+                    
+                    <div id="cpu-difficulty-section" style="margin-top: 15px; width: 100%;">
+                        <h3 style="border:none; margin: 0 0 5px 0; font-size: 0.8rem; text-align: center; color: #94a3b8;">CPU DIFFICULTY</h3>
+                        <div style="display: flex; gap: 5px;">
+                            <button class="option-btn" id="diff-easy-btn" style="padding: 6px; font-size: 0.75rem;" onclick="selectCpuDifficulty('easy')">EASY</button>
+                            <button class="option-btn selected" id="diff-normal-btn" style="padding: 6px; font-size: 0.75rem;" onclick="selectCpuDifficulty('normal')">NORMAL</button>
+                            <button class="option-btn" id="diff-hard-btn" style="padding: 6px; font-size: 0.75rem;" onclick="selectCpuDifficulty('hard')">HARD</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- P1 ファイターセレクト -->
+                <div class="setup-card">
+                    <h3>P1 FIGHTER</h3>
+                    <div class="fighter-grid">
+                        <button class="fighter-btn p1-f-btn selected" data-fighter="brawler" onclick="selectFighter(1, 'brawler')">BRAWLER</button>
+                        <button class="fighter-btn p1-f-btn" data-fighter="speedster" onclick="selectFighter(1, 'speedster')">SPEEDSTER</button>
+                        <button class="fighter-btn p1-f-btn" data-fighter="heavy" onclick="selectFighter(1, 'heavy')">HEAVY</button>
+                        <button class="fighter-btn p1-f-btn" data-fighter="zoner" onclick="selectFighter(1, 'zoner')">ZONER</button>
+                        <button class="fighter-btn p1-f-btn" style="grid-column: span 2;" data-fighter="avenger" onclick="selectFighter(1, 'avenger')">💥 AVENGER</button>
+                    </div>
+
+                    <div class="palette-title">Palette (カラー選択)</div>
+                    <div class="color-palette" id="p1-color-palette">
+                        <!-- 動的生成 -->
+                    </div>
+
+                    <div class="info-panel" id="p1-info-panel">
+                        <!-- 動的更新 -->
+                    </div>
+                </div>
+
+                <!-- P2 ファイターセレクト -->
+                <div class="setup-card">
+                    <h3>P2 FIGHTER</h3>
+                    <div class="fighter-grid">
+                        <button class="fighter-btn p2-f-btn" data-fighter="brawler" onclick="selectFighter(2, 'brawler')">BRAWLER</button>
+                        <button class="fighter-btn p2-f-btn selected" data-fighter="speedster" onclick="selectFighter(2, 'speedster')">SPEEDSTER</button>
+                        <button class="fighter-btn p2-f-btn" data-fighter="heavy" onclick="selectFighter(2, 'heavy')">HEAVY</button>
+                        <button class="fighter-btn p2-f-btn" data-fighter="zoner" onclick="selectFighter(2, 'zoner')">ZONER</button>
+                        <button class="fighter-btn p2-f-btn" style="grid-column: span 2;" data-fighter="avenger" onclick="selectFighter(2, 'avenger')">💥 AVENGER</button>
+                    </div>
+
+                    <div class="palette-title">Palette (カラー選択)</div>
+                    <div class="color-palette" id="p2-color-palette">
+                        <!-- 動的生成 -->
+                    </div>
+
+                    <div class="info-panel" id="p2-info-panel">
+                        <!-- 動的更新 -->
+                    </div>
+                </div>
+
+                <!-- ステージセレクト -->
+                <div class="setup-card">
+                    <h3>STAGE</h3>
+                    <button class="option-btn selected" id="stage-flat-btn" onclick="selectStage('flat')">FLAT STAGE</button>
+                    <button class="option-btn" id="stage-arena-btn" onclick="selectStage('arena')">BATTLE ARENA</button>
+                    
+                    <div class="info-panel" style="margin-top: 15px; width:100%; text-align: center;">
+                        <p id="stage-description"><strong>FLAT STAGE</strong><br>オーソドックスで平坦な足場。純粋な実力勝負に適しています。</p>
+                    </div>
+                </div>
+            </div>
+
+            <button id="main-play-btn" class="start-battle-btn" onclick="startGame()">BATTLE START</button>
         </div>
 
+        <!-- 一時停止ポーズ画面 -->
+        <div id="pause-screen" class="overlay hidden">
+            <h2 style="color: #cbd5e1; text-shadow: 0 0 20px rgba(255,255,255,0.1);">PAUSED</h2>
+            <div class="menu-actions">
+                <button class="play-btn" onclick="togglePause()" style="margin:0; width:100%;">RESUME (再開)</button>
+                <button id="reset-training-btn" class="secondary-btn hidden" onclick="resetTraining()">RESET POSITION (位置リセット: R)</button>
+                <button class="secondary-btn" onclick="backToMenu()">MAIN MENU (終了する)</button>
+            </div>
+        </div>
+
+        <!-- リザルト画面 -->
         <div id="result-screen" class="overlay hidden">
             <h2 id="winner-text">PLAYER 1 WINS!</h2>
-            <button onclick="startGame()">REMATCH</button>
+            <div class="menu-actions" style="align-items: center;">
+                <button id="rematch-btn" class="start-battle-btn" onclick="startGame()" style="margin:0; width:100%;">REMATCH (再戦)</button>
+                <button class="secondary-btn" style="width:100%;" onclick="backToMenu()">MAIN MENU</button>
+            </div>
         </div>
     </div>
 
     <div class="controls-hint">
-        MOVE: ARROWS | JUMP: UP | ATTACK: Z | SPECIAL: X
+        MOVE: A/D | JUMP: W | GUARD: S | ATTACK: J only | SPECIAL: L | PAUSE: ESC | RESET: R (TRAINING ONLY)
     </div>
 
     <script>
         const canvas = document.getElementById('gameCanvas');
         const ctx = canvas.getContext('2d');
+        
+        // UI Elements
         const p1PercentEl = document.getElementById('p1-percent');
         const p2PercentEl = document.getElementById('p2-percent');
+        const p1StocksEl = document.getElementById('p1-stocks');
+        const p2StocksEl = document.getElementById('p2-stocks');
+        const p1LabelEl = document.getElementById('p1-label');
+        const p2LabelEl = document.getElementById('p2-label');
+        const p1FighterNameEl = document.getElementById('p1-fighter-name');
+        const p2FighterNameEl = document.getElementById('p2-fighter-name');
+        const p1InfoCard = document.getElementById('p1-info-card');
+        const p2InfoCard = document.getElementById('p2-info-card');
+        const p1RevengeContainer = document.getElementById('p1-revenge-container');
+        const p2RevengeContainer = document.getElementById('p2-revenge-container');
+        const p1RevengeBar = document.getElementById('p1-revenge-bar');
+        const p2RevengeBar = document.getElementById('p2-revenge-bar');
+        
+        const menuScreen = document.getElementById('menu-screen');
+        const resultScreen = document.getElementById('result-screen');
+        const pauseScreen = document.getElementById('pause-screen');
+        const quickMenuBtn = document.getElementById('quick-menu-btn');
+        const resetTrainingBtn = document.getElementById('reset-training-btn');
+        const diffSection = document.getElementById('cpu-difficulty-section');
 
         // Game Configuration
         canvas.width = 800;
         canvas.height = 500;
         const GRAVITY = 0.6;
         const FRICTION = 0.85;
-        const STAGE_X = 150;
-        const STAGE_Y = 350;
-        const STAGE_W = 500;
-        const STAGE_H = 20;
+
+        // 画面揺れ（Screen Shake）のグローバル状態
+        let screenShake = {
+            timer: 0,
+            intensity: 0
+        };
+
+        // 背景を流れるサイバーパーティクルの配列
+        let cyberParticles = [];
+        const MAX_CYBER_PARTICLES = 30;
+
+        // 崖の占有状況（人数制限: 1崖につき同時1人まで）
+        let ledgeOccupants = {
+            left: null,
+            right: null
+        };
+
+        function initCyberParticles() {
+            cyberParticles = [];
+            for (let i = 0; i < MAX_CYBER_PARTICLES; i++) {
+                cyberParticles.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    vx: (Math.random() - 0.5) * 0.4,
+                    vy: -Math.random() * 0.5 - 0.1,
+                    size: Math.random() * 2 + 1,
+                    alpha: Math.random() * 0.4 + 0.1
+                });
+            }
+        }
+
+        // キャラクター設定・スキル詳細・カラーパレット定義
+        const FIGHTER_TYPES = {
+            'brawler': {
+                name: 'BRAWLER',
+                palettes: ['#fb7185', '#ff4757', '#2ed573', '#ffa502'], 
+                speed: 1.2,
+                jumpPower: 12,
+                maxJumps: 2,
+                weight: 1.0,      
+                gravity: 0.6,
+                normal: { cd: 10, range: 85, dmg: 5, kb: 5, vBuffer: 50 },
+                special: { cd: 70, range: 100, dmg: 12, kb: 18, vBuffer: 80 },
+                passiveText: "バランスの取れた標準能力。",
+                specialText: "【昇龍アッパー】上方向に飛び上がる対空撃。復帰力も抜群。"
+            },
+            'speedster': {
+                name: 'SPEEDSTER',
+                palettes: ['#38bdf8', '#1e90ff', '#ff6b81', '#f1f2f6'], 
+                speed: 1.8,       
+                jumpPower: 11,
+                maxJumps: 3,      
+                weight: 1.25,     
+                gravity: 0.6,
+                normal: { cd: 6, range: 65, dmg: 3, kb: 3, vBuffer: 40 },   
+                special: { cd: 50, range: 160, dmg: 7, kb: 10, vBuffer: 50 },
+                passiveText: "移動速度が最速。空中３段ジャンプが可能。",
+                specialText: "【瞬光連斬】前方向へ一瞬で神速 of 突進を仕掛ける。"
+            },
+            'heavy': {
+                name: 'HEAVY',
+                palettes: ['#facc15', '#ffa502', '#747d8c', '#ff4757'], 
+                speed: 0.75,      
+                jumpPower: 10.5,
+                maxJumps: 2,
+                weight: 0.6,      
+                gravity: 0.7,
+                normal: { cd: 22, range: 110, dmg: 9, kb: 8, vBuffer: 60 }, 
+                special: { cd: 100, range: 150, dmg: 18, kb: 22, vBuffer: 150 },
+                passiveText: "ふっとばされにくい重戦車。落下が早い。",
+                specialText: "【メガトンバースト】自らの周囲に全方位爆発を起こす超高威力技。"
+            },
+            'zoner': {
+                name: 'ZONER',
+                palettes: ['#a78bfa', '#9b59b6', '#00d2d3', '#2ecc71'], 
+                speed: 0.95,
+                jumpPower: 9,
+                maxJumps: 2,
+                weight: 1.05,
+                gravity: 0.35,    
+                normal: { cd: 0, range: 250, dmg: 5, kb: 4.5, vBuffer: 30 },  // 通常クールダウンを完全撤廃
+                special: { cd: 500, range: 800, dmg: 45, kb: 20, vBuffer: 999 }, // ウルトのチャージ時間
+                passiveText: "ふんわりとジャンプし、落下速度が最も遅い。",
+                specialText: "【次元断絶極太レーザー】全高度を貫く超高速多段ビーム（一撃45%ダメージ）で敵を蒸発させ、蓄積ダメージの20%分吹っ飛ばす！"
+            },
+            'avenger': {
+                name: 'AVENGER',
+                palettes: ['#ff3f34', '#ff5e57', '#ffd2d2', '#575fcf'],
+                speed: 1.05,
+                jumpPower: 11.5,
+                maxJumps: 2,
+                weight: 0.9,
+                gravity: 0.55,
+                normal: { cd: 11, range: 90, dmg: 5, kb: 5.5, vBuffer: 50 },
+                special: { cd: 80, range: 140, dmg: 0, kb: 12, vBuffer: 100 }, 
+                passiveText: "被ダメージをリベンジストック(最大150%)として吸収・蓄積する。",
+                specialText: "【リベンジ・エクスプロージョン】蓄積されたリベンジストックの150%を大爆破ダメージとして解放！20%蓄積ごとに範囲が20%ずつ拡大！"
+            }
+        };
+
+        // Selected States
+        let selectedMode = 'vs'; 
+        let selectedCpuDifficulty = 'normal'; 
+        let selectedP1Type = 'brawler';
+        let selectedP2Type = 'speedster';
+        let selectedP1Color = ''; 
+        let selectedP2Color = ''; 
+        let selectedStage = 'flat';
 
         let gameActive = false;
+        let isPaused = false;
+        let animationId;
         let particles = [];
         let hitEffects = [];
 
+        // Stage Configuration
+        let stage = {
+            main: { x: 150, y: 350, w: 500, h: 20 },
+            platforms: []
+        };
+
         class Fighter {
-            constructor(x, y, color, isCPU = false) {
+            constructor(x, y, fighterTypeKey, color, isCPU = false, isTrainingTarget = false) {
+                this.startX = x;
+                this.startY = y;
                 this.x = x;
                 this.y = y;
                 this.width = 30;
                 this.height = 40;
-                this.color = color;
+                
+                // キャラクターデータの読み込み
+                this.fighterTypeKey = fighterTypeKey;
+                this.stats = FIGHTER_TYPES[fighterTypeKey];
+                this.color = color || this.stats.palettes[0]; 
+
                 this.vx = 0;
                 this.vy = 0;
                 this.percent = 0;
                 this.isGrounded = false;
-                this.facing = 1; // 1: Right, -1: Left
+                this.facing = this.x < canvas.width / 2 ? 1 : -1;
                 this.isCPU = isCPU;
-                this.attackCooldown = 0;
+                this.isTrainingTarget = isTrainingTarget;
+                
+                // クールタイムの分離
+                this.normalCooldown = 0;
+                this.specialCooldown = 0;
+                this.normalAnimTimer = 0; // Zonerの通常攻撃なぎ払い専用アニメーションフレーム
+                
                 this.isAttacking = false;
-                this.attackType = 'normal'; // 'normal' or 'special'
-                this.stocks = 3;
+                this.attackType = 'normal';
+                this.stocks = isTrainingTarget ? 99 : 3;
                 this.jumpCount = 0;
+                
+                // Guard / Shield
+                this.isShielding = false;
+                this.shield = 100;
+                this.shieldBreakTimer = 0;
+                
+                // Combo
+                this.comboCount = 0;
+                this.comboTimer = 0;
+                this.comboTexts = [];
+
+                // 崖捕まりシステム（Ledge Grabbing）用
+                this.isLedgeHanging = false;
+                this.ledgeGrabSide = null; // 'left' または 'right'
+                this.ledgeGrabDuration = 0; // 崖掴まり持続フレームカウンター
+                this.maxLedgeGrabTime = 150; // 時間制限: 150フレーム(約2.5秒)で強制落下
+                this.ledgeCooldown = 0;
+                this.ledgeGrabTimer = 0;
+
+                // AVENGER専用 蓄積リベンジストック (最大150%)
+                this.revengeStock = 0;
+
+                // ZONER専用ステート
+                this.zonerLaserAngle = 0; // 通常攻撃なぎ払い角度
+                this.zonerHitCycles = [false, false, false]; // なぎ払い3周ごとの個別ヒット制御
+
+                // CPU適応・成長学習システムパラメータ
+                this.adaptLevel = 0; // 学習適応度 (0〜100%)
+                this.playerNormalAtkTracker = 0; // プレイヤーの通常攻撃カウント
+                this.playerSpecialAtkTracker = 0; // プレイヤーの必殺技攻撃カウント
+                this.playerJumpTracker = 0; // プレイヤーのジャンプ行動カウント
+                this.playerShieldTracker = 0; // プレイヤーのシールド行動カウント
+            }
+
+            resetPosition() {
+                this.releaseLedge();
+                this.x = this.startX;
+                this.y = this.startY;
+                this.vx = 0;
+                this.vy = 0;
+                this.percent = 0;
+                this.comboCount = 0;
+                this.comboTimer = 0;
+                this.comboTexts = [];
+                this.facing = this.x < canvas.width / 2 ? 1 : -1;
+                this.jumpCount = 0;
+                this.isGrounded = false;
+                this.isShielding = false;
+                this.shield = 100;
+                this.shieldBreakTimer = 0;
+                this.ledgeCooldown = 0;
+                this.ledgeGrabTimer = 0;
+                this.revengeStock = 0;
+                this.zonerLaserAngle = 0;
+                this.zonerHitCycles = [false, false, false];
+                this.normalCooldown = 0;
+                this.specialCooldown = 0;
+                this.normalAnimTimer = 0;
+                
+                // 成長ステートもリセット
+                this.adaptLevel = 0;
+                this.playerNormalAtkTracker = 0;
+                this.playerSpecialAtkTracker = 0;
+                this.playerJumpTracker = 0;
+                this.playerShieldTracker = 0;
+            }
+
+            // 崖捕まりの解放
+            releaseLedge() {
+                if (this.isLedgeHanging) {
+                    this.isLedgeHanging = false;
+                    if (this.ledgeGrabSide === 'left') {
+                        if (ledgeOccupants.left === this) ledgeOccupants.left = null;
+                    } else if (this.ledgeGrabSide === 'right') {
+                        if (ledgeOccupants.right === this) ledgeOccupants.right = null;
+                    }
+                    this.ledgeGrabSide = null;
+                }
+            }
+
+            // 崖登り（崖上がり復帰アクション）
+            climbUp() {
+                this.vy = -10;
+                this.vx = (this.x < stage.main.x + stage.main.w / 2) ? 4 : -4;
+                this.releaseLedge(); // 崖を確実に解放する
+                this.ledgeCooldown = 40; // 崖上がり後、即座に崖捕まりしないようディレイ
+            }
+
+            // リアルタイムでのプレイヤーの行動癖学習・適応システム
+            trackPlayerAction(action) {
+                if (!this.isCPU) return;
+                if (action === 'jump') this.playerJumpTracker++;
+                if (action === 'normal') this.playerNormalAtkTracker++;
+                if (action === 'special') this.playerSpecialAtkTracker++;
+                if (action === 'shield') this.playerShieldTracker++;
+                
+                const totalActions = this.playerJumpTracker + this.playerNormalAtkTracker + this.playerSpecialAtkTracker + this.playerShieldTracker;
+                this.adaptLevel = Math.min(100, Math.floor(totalActions / 4)); // 40アクションで適応度100%
+
+                const adaptEl = document.getElementById('cpu-adapt-level');
+                if (adaptEl && selectedMode !== 'training') {
+                    adaptEl.textContent = `ADAPT: ${this.adaptLevel}%`;
+                    if (this.adaptLevel >= 75) {
+                        adaptEl.style.color = '#ff4757'; // 驚異の赤ネオン
+                        adaptEl.style.textShadow = '0 0 10px #ff4757';
+                    } else if (this.adaptLevel >= 40) {
+                        adaptEl.style.color = '#facc15'; // 警戒のイエロー
+                        adaptEl.style.textShadow = '0 0 8px #facc15';
+                    }
+                }
             }
 
             update() {
-                // Apply Gravity
-                this.vy += GRAVITY;
-                this.vx *= FRICTION;
+                if (this.ledgeCooldown > 0) this.ledgeCooldown--;
+                if (this.normalCooldown > 0) this.normalCooldown--;
+                if (this.specialCooldown > 0) this.specialCooldown--;
+
+                // Zoner通常攻撃のなぎ払いアニメーションタイマー処理
+                if (this.normalAnimTimer > 0) {
+                    this.normalAnimTimer--;
+                    if (this.normalAnimTimer === 0) {
+                        if (this.attackType === 'normal') this.isAttacking = false;
+                    }
+                }
+
+                // 崖捕まり中の処理
+                if (this.isLedgeHanging) {
+                    this.vx = 0;
+                    this.vy = 0;
+                    this.jumpCount = 0;
+
+                    // 時間制限カウンター
+                    this.ledgeGrabDuration++;
+
+                    // 時間制限に達した場合、強制的に崖から落ちる
+                    if (this.ledgeGrabDuration >= this.maxLedgeGrabTime) {
+                        this.releaseLedge();
+                        this.ledgeCooldown = 60; // 1秒間、再ハング不可
+                        this.vy = 2.0; // 強制下落下
+                        return;
+                    }
+
+                    if (this.isCPU) {
+                        this.ledgeGrabTimer = (this.ledgeGrabTimer || 0) + 1;
+                        if (this.ledgeGrabTimer > 35) { // 一定時間ぶら下がってから復帰
+                            this.climbUp();
+                            this.ledgeGrabTimer = 0;
+                        }
+                    } else {
+                        // 崖登り判定
+                        const towardStage = (this.x < stage.main.x + stage.main.w / 2) 
+                            ? (keys['KeyD'] || keys['ArrowRight']) 
+                            : (keys['KeyA'] || keys['ArrowLeft']);
+                        
+                        if (keys['KeyW'] || keys['ArrowUp'] || towardStage) {
+                            this.climbUp();
+                        }
+                        // 崖離れ判定
+                        if (keys['KeyS'] || keys['ArrowDown']) {
+                            this.releaseLedge();
+                            this.ledgeCooldown = 50; // 再捕まり防止
+                        }
+                    }
+                    return; // 物理演算をスキップ
+                }
+
+                this.vy += this.stats.gravity;
+                
+                const currentFriction = (this.isShielding || this.shieldBreakTimer > 0) ? 0.7 : FRICTION;
+                this.vx *= currentFriction;
 
                 this.x += this.vx;
                 this.y += this.vy;
 
-                // Stage Collision
+                // Shield break
+                if (this.shieldBreakTimer > 0) {
+                    this.shieldBreakTimer--;
+                    this.isShielding = false;
+                    if (this.shieldBreakTimer === 0) {
+                        this.shield = 50;
+                    }
+                } else {
+                    if (this.isShielding) {
+                        this.shield -= 0.4;
+                        if (this.shield <= 0) {
+                            this.shield = 0;
+                            this.isShielding = false;
+                            this.shieldBreakTimer = 180;
+                            createParticles(this.x + this.width/2, this.y + this.height/2, '#ffffff', 25, 2);
+                            createHitEffect(this.x + this.width/2, this.y + this.height/2, 'blast');
+                            triggerShake(18, 8); 
+                        }
+                    } else {
+                        if (this.shield < 100) {
+                            this.shield += 0.2;
+                        }
+                    }
+                }
+
+                // Combo Timer
+                if (this.comboTimer > 0) {
+                    this.comboTimer--;
+                    if (this.comboTimer <= 0) {
+                        this.comboCount = 0;
+                    }
+                }
+                
+                for (let i = this.comboTexts.length - 1; i >= 0; i--) {
+                    let t = this.comboTexts[i];
+                    t.life -= 0.02;
+                    t.y -= 1.5;
+                    if (t.life <= 0) {
+                        this.comboTexts.splice(i, 1);
+                    }
+                }
+
+                // Stage Ground Collision
                 this.isGrounded = false;
                 if (this.vy >= 0 && 
-                    this.y + this.height >= STAGE_Y && 
-                    this.y + this.height <= STAGE_Y + STAGE_H + 10 &&
-                    this.x + this.width > STAGE_X && 
-                    this.x < STAGE_X + STAGE_W) {
-                    this.y = STAGE_Y - this.height;
+                    this.y + this.height >= stage.main.y && 
+                    this.y + this.height <= stage.main.y + stage.main.h + 10 &&
+                    this.x + this.width > stage.main.x && 
+                    this.x < stage.main.x + stage.main.w) {
+                    this.y = stage.main.y - this.height;
                     this.vy = 0;
                     this.isGrounded = true;
                     this.jumpCount = 0;
                 }
 
-                // Off-screen Check (Blast Zones)
-                if (this.x < -100 || this.x > canvas.width + 100 || 
-                    this.y < -150 || this.y > canvas.height + 150) {
+                // Platform Collision
+                const isPressingDown = (!this.isCPU && (keys['KeyS'] || keys['ArrowDown']));
+                if (stage.platforms.length > 0 && this.vy >= 0 && !isPressingDown) {
+                    for (let plat of stage.platforms) {
+                        if (this.y + this.height >= plat.y && 
+                            this.y + this.height <= plat.y + plat.h + 8 &&
+                            this.x + this.width > plat.x && 
+                            this.x < plat.x + plat.w) {
+                            this.y = plat.y - this.height;
+                            this.vy = 0;
+                            this.isGrounded = true;
+                            this.jumpCount = 0;
+                            break;
+                        }
+                    }
+                }
+
+                // 崖ハング判定
+                if (this.vy > 0 && this.ledgeCooldown === 0 && this.shieldBreakTimer === 0) {
+                    const leftLedgeX = stage.main.x;
+                    const rightLedgeX = stage.main.x + stage.main.w;
+                    const ledgeY = stage.main.y;
+                    const grabThreshold = 48; // オート吸い込み検知
+
+                    // 左端の崖
+                    const distToLeftLedge = Math.hypot((this.x + this.width / 2) - leftLedgeX, this.y - ledgeY);
+                    if (distToLeftLedge < grabThreshold && ledgeOccupants.left === null) {
+                        ledgeOccupants.left = this; 
+                        this.ledgeGrabSide = 'left';
+                        this.ledgeGrabDuration = 0; 
+
+                        this.x = leftLedgeX - this.width + 5;
+                        this.y = ledgeY - 10;
+                        this.isLedgeHanging = true;
+                        this.facing = 1;
+                        this.vx = 0;
+                        this.vy = 0;
+                        this.jumpCount = 0;
+                        return;
+                    }
+
+                    // 右端の崖
+                    const distToRightLedge = Math.hypot((this.x + this.width / 2) - rightLedgeX, this.y - ledgeY);
+                    if (distToRightLedge < grabThreshold && ledgeOccupants.right === null) {
+                        ledgeOccupants.right = this; 
+                        this.ledgeGrabSide = 'right';
+                        this.ledgeGrabDuration = 0; 
+
+                        this.x = rightLedgeX - 5;
+                        this.y = ledgeY - 10;
+                        this.isLedgeHanging = true;
+                        this.facing = -1;
+                        this.vx = 0;
+                        this.vy = 0;
+                        this.jumpCount = 0;
+                        return;
+                    }
+                }
+
+                // Blast Zone
+                const blastZoneOffset = 300; 
+                if (this.x < -blastZoneOffset || this.x > canvas.width + blastZoneOffset || 
+                    this.y < -blastZoneOffset || this.y > canvas.height + blastZoneOffset) {
                     this.respawn();
                 }
 
-                if (this.attackCooldown > 0) this.attackCooldown--;
-                if (this.attackCooldown < 10) this.isAttacking = false;
+                // ZONER通常攻撃以外のisAttackingリセット処理
+                if (this.fighterTypeKey !== 'zoner') {
+                    if (this.normalCooldown < 10 && this.attackType === 'normal') this.isAttacking = false;
+                    if (this.specialCooldown < 10 && this.attackType === 'special') this.isAttacking = false;
+                } else if (this.attackType === 'special') {
+                    // ZONER必殺技：打ち終わり（35フレーム経過）でエフェクトを即座に消去
+                    const elapsed = this.stats.special.cd - this.specialCooldown;
+                    if (elapsed >= 35) {
+                        this.isAttacking = false;
+                    }
+                }
 
-                if (this.isCPU && gameActive) this.updateAI();
+                // ZONER通常攻撃（なぎ払い3周多段ヒット化）のリアルタイム処理
+                if (this.fighterTypeKey === 'zoner' && this.isAttacking && this.attackType === 'normal') {
+                    const duration = 15; 
+                    const elapsed = duration - this.normalAnimTimer;
+                    const progress = Math.min(1, Math.max(0, elapsed / duration)); 
+                    
+                    // 3回転なぎ払いレーザー角度
+                    const startAngle = this.facing === 1 ? 0 : Math.PI;
+                    this.zonerLaserAngle = startAngle + progress * Math.PI * 6;
+                    
+                    // 現在の回転周期（0, 1, 2）
+                    let currentCycle = Math.floor(progress * 3);
+                    if (currentCycle > 2) currentCycle = 2;
+
+                    if (!this.zonerHitCycles[currentCycle]) {
+                        const opponent = this === p1 ? p2 : p1;
+                        const range = this.stats.normal.range;
+                        const myCenterX = this.x + this.width / 2;
+                        const myCenterY = this.y + this.height / 2;
+                        const oppCenterX = opponent.x + opponent.width / 2;
+                        const oppCenterY = opponent.y + opponent.height / 2;
+                        
+                        const dist = Math.hypot(oppCenterX - myCenterX, oppCenterY - myCenterY);
+                        if (dist < range) {
+                            if (opponent.isLedgeHanging) {
+                                opponent.releaseLedge();
+                                opponent.ledgeCooldown = 30;
+                            }
+
+                            if (opponent.isShielding) {
+                                opponent.shield -= 8; 
+                                createParticles(opponent.x + 15, opponent.y + 20, '#ffffff', 4, 1);
+                                createHitEffect(opponent.x + 15, opponent.y + 20, 'spark');
+                                this.zonerHitCycles[currentCycle] = true;
+                            } else {
+                                opponent.percent += this.stats.normal.dmg;
+                                if (opponent.fighterTypeKey === 'avenger') {
+                                    opponent.revengeStock = Math.min(150, opponent.revengeStock + this.stats.normal.dmg);
+                                }
+                                
+                                // 通常攻撃の吹っ飛びをパーセンテージ（相手の蓄積ダメージ）に応じてスケーリング！
+                                const angleToOpp = Math.atan2(oppCenterY - myCenterY, oppCenterX - myCenterX);
+                                const scaleFactor = 1 + (opponent.percent / 75); // パーセンテージ比例スケーリング
+                                const kbX = Math.cos(angleToOpp) * this.stats.normal.kb * scaleFactor * opponent.stats.weight;
+                                const kbY = Math.sin(angleToOpp) * this.stats.normal.kb * scaleFactor * opponent.stats.weight;
+                                opponent.vx = kbX;
+                                opponent.vy = kbY - 1.2;
+                                
+                                this.zonerHitCycles[currentCycle] = true;
+                                updateUI();
+                                triggerShake(6, 2.5);
+                                createHitEffect(opponent.x + 15, opponent.y + 20, 'spark');
+                                createParticles(opponent.x + 15, opponent.y + 20, this.color, 6);
+                            }
+                        }
+                    }
+                }
+
+                // ZONER必殺技（ウルト）超高速・超高威力（45%）化のフレーム更新処理
+                if (this.fighterTypeKey === 'zoner' && this.isAttacking && this.attackType === 'special') {
+                    const elapsed = this.stats.special.cd - this.specialCooldown;
+                    // 超高速化した多段ヒットマイルストーン (6フレーム間隔)
+                    const hitMilestones = [6, 12, 18, 24, 30];
+                    const milestoneIndex = hitMilestones.indexOf(elapsed);
+                    
+                    if (milestoneIndex !== -1) {
+                        const opponent = this === p1 ? p2 : p1;
+                        const myCenterX = this.x + this.width / 2;
+                        const oppCenterX = opponent.x + opponent.width / 2;
+                        
+                        let inDirection = false;
+                        if (this.facing === 1 && oppCenterX > myCenterX - 15) {
+                            inDirection = true;
+                        } else if (this.facing === -1 && oppCenterX < myCenterX + 15) {
+                            inDirection = true;
+                        }
+                        
+                        const dist = Math.abs(oppCenterX - myCenterX);
+                        const inRange = dist < this.stats.special.range;
+                        
+                        if (inDirection && inRange) {
+                            if (opponent.isLedgeHanging) {
+                                opponent.releaseLedge();
+                                opponent.ledgeCooldown = 40;
+                            }
+
+                            if (opponent.isShielding) {
+                                opponent.shield -= 35; 
+                                createParticles(opponent.x + 15, opponent.y + 20, '#ffffff', 10, 1);
+                                createHitEffect(opponent.x + 15, opponent.y + 20, 'spark');
+                                triggerShake(6, 2);
+                            } else {
+                                // 一撃「45%」の超高ダメージ！
+                                opponent.percent += 45;
+                                if (opponent.fighterTypeKey === 'avenger') {
+                                    opponent.revengeStock = Math.min(150, opponent.revengeStock + 45);
+                                }
+                                
+                                createHitEffect(opponent.x + 15, opponent.y + 20, 'blast');
+                                createParticles(opponent.x + 15, opponent.y + 20, this.color, 15, 2);
+                                
+                                if (milestoneIndex === 4) {
+                                    // 最終5段目：蓄積％の「20%（0.20）」で一気に吹っ飛ばす！
+                                    const kbSpeed = Math.max(1.5, opponent.percent * 0.20);
+                                    opponent.vx = this.facing * kbSpeed * opponent.stats.weight;
+                                    opponent.vy = -kbSpeed * 0.3 * opponent.stats.weight;
+                                    triggerShake(35, 18);
+                                } else {
+                                    // 拘束引き込み
+                                    opponent.vx = this.facing * 1.5;
+                                    opponent.vy = -0.5;
+                                    triggerShake(10, 5);
+                                }
+                                updateUI();
+                            }
+                        }
+                    }
+                }
+
+                // CPU Action
+                if (this.isCPU && gameActive) {
+                    if (this.isTrainingTarget) {
+                        this.updateTrainingBotRecovery();
+                    } else {
+                        this.updateAI();
+                    }
+                }
             }
 
+            updateTrainingBotRecovery() {
+                const stageCenterX = stage.main.x + stage.main.w / 2;
+                const isWayOffStageX = (this.x < stage.main.x - 20 || this.x > stage.main.x + stage.main.w + 20);
+                const isBelowStage = (this.y > stage.main.y + 10);
+                const needsRecovery = isWayOffStageX || isBelowStage;
+
+                if (needsRecovery) {
+                    this.isShielding = false; 
+                    const targetDir = (this.x < stageCenterX) ? 1 : -1;
+                    this.vx += targetDir * 0.9;
+                    this.facing = targetDir;
+                    if (this.vy > 0 && this.jumpCount < this.stats.maxJumps) {
+                        this.jump();
+                    }
+                } else if (this.isGrounded) {
+                    const leftEdgeThreshold = stage.main.x + 60;
+                    const rightEdgeThreshold = stage.main.x + stage.main.w - 60;
+                    if (this.x < leftEdgeThreshold) {
+                        this.isShielding = false;
+                        this.vx += 0.3;
+                        this.facing = 1;
+                    } else if (this.x > rightEdgeThreshold) {
+                        this.isShielding = false;
+                        this.vx -= 0.3;
+                        this.facing = -1;
+                    }
+                }
+            }
+
+            // 成長・適応型パラメーター反映のAIロジック
             updateAI() {
-                const target = p1;
-                const dist = target.x - this.x;
+                const target = p1; 
+                const distX = target.x - this.x;
+                const distY = target.y - this.y;
+                const absDistX = Math.abs(distX);
+                const absDistY = Math.abs(distY);
+                const stageCenterX = stage.main.x + stage.main.w / 2;
 
-                // Move toward player
-                if (Math.abs(dist) > 40) {
-                    this.vx += dist > 0 ? 0.8 : -0.8;
-                    this.facing = dist > 0 ? 1 : -1;
+                if (this.shieldBreakTimer > 0) return;
+
+                // 1. 復帰判定
+                const isOffPlatform = (this.x + this.width/2 < stage.main.x || this.x + this.width/2 > stage.main.x + stage.main.w);
+                const isBelowStage = (this.y > stage.main.y);
+
+                if (isOffPlatform || isBelowStage) {
+                    this.isShielding = false;
+                    const targetDir = (this.x < stageCenterX) ? 1 : -1;
+                    this.vx += targetDir * 0.9;
+                    this.facing = targetDir;
+                    if (this.vy > 0 && this.jumpCount < this.stats.maxJumps) {
+                        this.jump(); 
+                    }
+                    return;
                 }
 
-                // Jump if below platform
-                if (this.y > STAGE_Y && this.jumpCount < 2) {
-                    this.jump();
+                // 難易度レベル別のデフォルト反応調整
+                let aiSpeed = 0.8;
+                let aiGuardChance = 0.35;
+                let aiAggression = 0.4;
+                let aiJumpChase = 0.15;
+
+                if (selectedCpuDifficulty === 'easy') {
+                    aiSpeed = 0.5;
+                    aiGuardChance = 0.05;
+                    aiAggression = 0.15;
+                    aiJumpChase = 0.04;
+                } else if (selectedCpuDifficulty === 'hard') {
+                    aiSpeed = 1.25;
+                    aiGuardChance = 0.75;
+                    aiAggression = 0.7;
+                    aiJumpChase = 0.3;
                 }
 
-                // Random Attack
-                if (Math.abs(dist) < 60 && Math.abs(this.y - target.y) < 50 && this.attackCooldown === 0) {
-                    this.attack(Math.random() > 0.3 ? 'normal' : 'special');
+                // 成長システム：プレイヤーの行動癖適応度 (Adapt level) の各パラメーター反映
+                if (selectedCpuDifficulty !== 'easy' && this.adaptLevel > 0) {
+                    const adaptFactor = this.adaptLevel / 100; 
+
+                    if (this.playerNormalAtkTracker > this.playerSpecialAtkTracker * 1.5) {
+                        aiGuardChance += adaptFactor * 0.35;
+                    }
+                    
+                    if (this.playerJumpTracker > 10) {
+                        aiJumpChase += adaptFactor * 0.25;
+                    }
+
+                    if (this.playerShieldTracker > 8) {
+                        aiAggression += adaptFactor * 0.25;
+                    }
+
+                    aiSpeed += adaptFactor * 0.3;
+                }
+
+                const isFlying = Math.abs(this.vx) > 1.5 || Math.abs(this.vy) > 1.5;
+
+                // 2. 状況の評価と「AIステート」の決定
+                const targetIsOffStage = (target.x < stage.main.x - 20 || target.x > stage.main.x + stage.main.w + 20);
+                let aiState = 'neutral';
+                
+                if (targetIsOffStage) {
+                    aiState = 'edge_guard'; 
+                } else if (target.isAttacking && absDistX < 110 && !isFlying) {
+                    aiState = 'evade_or_guard'; 
+                } else if (this.percent > 110 && target.percent < 60) {
+                    aiState = 'defensive'; 
+                } else {
+                    aiState = 'aggressive'; 
+                }
+                
+                const leftEdge = stage.main.x;
+                const rightEdge = stage.main.x + stage.main.w;
+                const distToMyEdge = (distX > 0) ? (this.x - leftEdge) : (rightEdge - this.x);
+
+                switch (aiState) {
+                    case 'edge_guard':
+                        const myEdge = (target.x < stageCenterX) ? leftEdge + 30 : rightEdge - 30;
+                        const distToEdge = myEdge - this.x;
+                        
+                        if (Math.abs(distToEdge) > 20) {
+                            this.vx += distToEdge > 0 ? (aiSpeed * 0.8) : -(aiSpeed * 0.8);
+                            this.facing = distToEdge > 0 ? 1 : -1;
+                        } else {
+                            this.vx *= 0.5;
+                            this.facing = target.x > this.x ? 1 : -1;
+                            if (absDistX < this.stats.special.range && absDistY < 60 && this.specialCooldown === 0) {
+                                this.attack('special');
+                            }
+                        }
+                        this.isShielding = false;
+                        break;
+
+                    case 'evade_or_guard':
+                        const prefersEvadeOverGuard = (this.playerSpecialAtkTracker > this.playerNormalAtkTracker * 0.6);
+                        
+                        if (this.shield > 40 && Math.random() < aiGuardChance && !prefersEvadeOverGuard) {
+                            this.isShielding = true;
+                            this.vx *= 0.5; 
+                        } else {
+                            this.isShielding = false;
+                            if (distToMyEdge < 60 && this.jumpCount < this.stats.maxJumps) {
+                                this.jump();
+                                this.vx += (distX > 0) ? (aiSpeed * 1.5) : -(aiSpeed * 1.5); 
+                            } else {
+                                this.vx += (distX > 0) ? -(aiSpeed * 1.5) : (aiSpeed * 1.5); 
+                                this.facing = (distX > 0) ? 1 : -1;
+                            }
+                        }
+                        break;
+
+                    case 'defensive':
+                        this.isShielding = false;
+                        if (distToMyEdge < 50 && absDistX < 150) {
+                            if (this.jumpCount < this.stats.maxJumps) {
+                                this.jump();
+                                this.vx += (distX > 0) ? (aiSpeed * 1.5) : -(aiSpeed * 1.5);
+                            }
+                        } else {
+                            if (absDistX < 140) {
+                                this.vx += (distX > 0) ? -aiSpeed : aiSpeed;
+                                this.facing = (distX > 0) ? 1 : -1;
+                            } else if (absDistX > 200) {
+                                this.vx += (distX > 0) ? (aiSpeed * 0.85) : -(aiSpeed * 0.85);
+                                this.facing = (distX > 0) ? 1 : -1;
+                            } else {
+                                this.facing = (distX > 0) ? 1 : -1;
+                                this.vx *= 0.8;
+                                if (this.normalCooldown === 0 && Math.random() < 0.08) {
+                                    this.attack('normal');
+                                }
+                            }
+                        }
+                        break;
+
+                    case 'aggressive':
+                    default:
+                        this.isShielding = false;
+                        if (distY < -40 && absDistX < 80 && this.jumpCount < this.stats.maxJumps && Math.random() < aiJumpChase) {
+                            this.jump();
+                        }
+
+                        const optimalDist = this.stats.normal.range * 0.8;
+
+                        if (target.specialCooldown > 0) {
+                            if (absDistX > optimalDist * 0.5) {
+                                this.vx += distX > 0 ? (aiSpeed * 1.3) : -(aiSpeed * 1.3);
+                            }
+                        } else {
+                            if (absDistX > optimalDist + 20) {
+                                this.vx += distX > 0 ? aiSpeed : -aiSpeed;
+                            } else if (absDistX < optimalDist - 10) {
+                                if (distToMyEdge > 40) {
+                                    this.vx += distX > 0 ? -(aiSpeed * 0.9) : (aiSpeed * 0.9);
+                                }
+                            } else {
+                                this.vx *= 0.7;
+                            }
+                        }
+                        
+                        this.facing = distX > 0 ? 1 : -1; 
+
+                        // 攻撃の判断
+                        const isAvenger = this.fighterTypeKey === 'avenger';
+                        const isZoner = this.fighterTypeKey === 'zoner';
+                        
+                        let currentSpecialRange = this.stats.special.range;
+                        if (isAvenger) {
+                            currentSpecialRange = this.stats.special.range * (1 + Math.floor(this.revengeStock / 20) * 0.20);
+                        } else if (isZoner) {
+                            currentSpecialRange = this.stats.special.range * 0.8; 
+                        }
+                        
+                        const targetVBuffer = isZoner ? 999 : this.stats.special.vBuffer;
+
+                        if (absDistX < currentSpecialRange + 10 && absDistY < targetVBuffer) {
+                            if (target.isShielding && this.specialCooldown === 0) {
+                                this.attack('special');
+                                this.vx += this.facing * 1.5; 
+                            } else {
+                                if (absDistX < this.stats.normal.range && this.normalCooldown === 0) {
+                                    if (Math.random() < aiAggression) this.attack('normal');
+                                } else if (this.specialCooldown === 0) {
+                                    const avengerAgg = isAvenger ? (this.revengeStock / 150) * 0.9 : (aiAggression * 0.8);
+                                    if (Math.random() < avengerAgg) {
+                                        this.attack('special');
+                                    }
+                                }
+                            }
+                        }
+                        break;
+                }
+
+                if (this.isGrounded && aiState !== 'edge_guard') {
+                    const nextX = this.x + this.vx;
+                    if (nextX < stage.main.x + 10) {
+                        this.vx = Math.max(0, this.vx); 
+                    } else if (nextX + this.width > stage.main.x + stage.main.w - 10) {
+                        this.vx = Math.min(0, this.vx); 
+                    }
                 }
             }
 
             jump() {
-                if (this.jumpCount < 2) {
-                    this.vy = -12;
+                if (this.shieldBreakTimer > 0 || this.isShielding || this.isLedgeHanging) return; 
+                if (this.jumpCount < this.stats.maxJumps) {
+                    this.vy = -this.stats.jumpPower;
                     this.jumpCount++;
                     createParticles(this.x + this.width/2, this.y + this.height, this.color, 5);
                 }
             }
 
             attack(type) {
-                if (this.attackCooldown > 0) return;
+                // 通常攻撃と必殺技（ウルト）の独立したクールダウン判定
+                if (type === 'normal') {
+                    if (this.normalCooldown > 0 || this.shieldBreakTimer > 0 || this.isShielding || this.isLedgeHanging) return;
+                } else {
+                    if (this.specialCooldown > 0 || this.shieldBreakTimer > 0 || this.isShielding || this.isLedgeHanging) return;
+                }
                 
                 this.isAttacking = true;
                 this.attackType = type;
-                this.attackCooldown = type === 'normal' ? 20 : 50;
+                
+                const atkStats = this.stats[type];
+                
+                // クールダウンの適用
+                if (type === 'normal') {
+                    this.normalCooldown = atkStats.cd;
+                    if (this.fighterTypeKey === 'zoner') {
+                        this.normalAnimTimer = 15; // ZONERなぎ払いアニメーション起動
+                        this.zonerHitCycles = [false, false, false]; 
+                    }
+                } else {
+                    this.specialCooldown = atkStats.cd;
+                }
                 
                 const opponent = this === p1 ? p2 : p1;
-                const range = type === 'normal' ? 50 : 90;
-                const damage = type === 'normal' ? 5 : 15;
-                const knockbackBase = type === 'normal' ? 7 : 18;
+                
+                // アベンジャーのスペシャル範囲計算式
+                const isAvengerSpecial = (this.fighterTypeKey === 'avenger' && type === 'special');
+                const range = isAvengerSpecial 
+                    ? atkStats.range * (1 + Math.floor(this.revengeStock / 20) * 0.20) 
+                    : atkStats.range;
 
-                // Attack visual start
+                // アベンジャーのダメージ：蓄積量の150%
+                const baseDamage = isAvengerSpecial ? this.revengeStock * 1.5 : atkStats.dmg;
+                const knockbackBase = isAvengerSpecial ? atkStats.kb + (this.revengeStock * 0.15) : atkStats.kb;
+                const verticalBuffer = isAvengerSpecial 
+                    ? atkStats.vBuffer * (1 + Math.floor(this.revengeStock / 20) * 0.20) 
+                    : atkStats.vBuffer;
+
                 if (type === 'special') {
-                    // Charge effect
                     createParticles(this.x + 15, this.y + 20, '#fff', 15, 2);
+                    
+                    if (this.fighterTypeKey === 'speedster') {
+                        this.vx = this.facing * 18; 
+                    } else if (this.fighterTypeKey === 'brawler') {
+                        this.vy = -14; 
+                        createParticles(this.x + 15, this.y + 20, this.color, 10, 3);
+                    }
                 }
 
-                // Hit detection
-                const hitX = this.facing === 1 ? this.x + this.width : this.x - range;
-                const boxX = this.facing === 1 ? this.x + this.width : this.x - range;
-                
-                if (boxX < opponent.x + opponent.width &&
-                    boxX + range > opponent.x &&
-                    this.y < opponent.y + opponent.height &&
-                    this.y + this.height > opponent.y) {
-                    
-                    opponent.percent += damage;
-                    const kb = (opponent.percent / 10) + knockbackBase;
-                    opponent.vx = this.facing * kb;
-                    opponent.vy = -kb / 3;
-                    
-                    updateUI();
-                    
-                    // Hit effects based on type
-                    if (type === 'normal') {
-                        createHitEffect(opponent.x + 15, opponent.y + 20, 'spark');
-                        createParticles(opponent.x + 15, opponent.y + 20, opponent.color, 8);
+                // ZONER以外の攻撃判定。ZONERの通常と必殺はupdate側で独立処理
+                if (this.fighterTypeKey !== 'zoner') {
+                    let hit = false;
+                    let hitFacingX = this.facing;
+                    let shieldDmgAmount = type === 'normal' ? 15 : 40;
+
+                    const myCenterX = this.x + this.width / 2;
+                    const myCenterY = this.y + this.height / 2;
+                    const oppCenterX = opponent.x + opponent.width / 2;
+                    const oppCenterY = opponent.y + opponent.height / 2;
+
+                    // 範囲攻撃（HEAVYのスペシャル & AVENGERのスペシャル）
+                    if ((this.fighterTypeKey === 'heavy' || this.fighterTypeKey === 'avenger') && type === 'special') {
+                        if (Math.abs(myCenterX - oppCenterX) < range && Math.abs(myCenterY - oppCenterY) < verticalBuffer) {
+                            hit = true;
+                            hitFacingX = oppCenterX > myCenterX ? 1 : -1;
+                            shieldDmgAmount = this.fighterTypeKey === 'heavy' ? 50 : 40 + (this.revengeStock * 0.2);
+                        }
                     } else {
-                        createHitEffect(opponent.x + 15, opponent.y + 20, 'blast');
-                        createParticles(opponent.x + 15, opponent.y + 20, '#fff', 20, 3);
-                        createParticles(opponent.x + 15, opponent.y + 20, opponent.color, 15, 4);
+                        const boxX = this.facing === 1 ? this.x + this.width : this.x - range;
+                        const verticalOverlap = Math.abs(myCenterY - oppCenterY) < (this.height / 2 + opponent.height / 2 + verticalBuffer);
+
+                        if (boxX < opponent.x + opponent.width &&
+                            boxX + range > opponent.x &&
+                            verticalOverlap) {
+                            if ((this.facing === 1 && oppCenterX > myCenterX - 10) || (this.facing === -1 && oppCenterX < myCenterX + 10)) {
+                                hit = true;
+                            }
+                        }
+                    }
+
+                    if (hit) {
+                        if (opponent.isLedgeHanging) {
+                            opponent.releaseLedge();
+                            opponent.ledgeCooldown = 30;
+                        }
+
+                        if (opponent.isShielding) {
+                            opponent.shield -= shieldDmgAmount;
+                            createParticles(opponent.x + 15, opponent.y + 20, '#ffffff', 8, 1);
+                            createHitEffect(opponent.x + 15, opponent.y + 20, 'spark');
+                            this.vx = -hitFacingX * 4; 
+                            triggerShake(5, 1.5);
+                            
+                            if (isAvengerSpecial) {
+                                this.revengeStock = 0;
+                                updateUI();
+                            }
+                            return;
+                        }
+                        
+                        this.comboCount++;
+                        this.comboTimer = 90; 
+                        
+                        const comboMultiplier = 1 + Math.pow(this.comboCount - 1, 1.5) * 0.4;
+                        const finalDamage = baseDamage * comboMultiplier;
+
+                        opponent.percent += finalDamage;
+                        
+                        if (opponent.fighterTypeKey === 'avenger') {
+                            opponent.revengeStock = Math.min(150, opponent.revengeStock + finalDamage);
+                        }
+                        
+                        // 標準的な吹っ飛び計算 (相手パーセンテージ比例スケーリング)
+                        const kbMultiplier = ((opponent.percent / 15) + knockbackBase + (this.comboCount * 0.3));
+                        let appliedKbX = hitFacingX * kbMultiplier * opponent.stats.weight;
+                        let appliedKbY = (type === 'normal' ? -2.5 : -kbMultiplier / 3) * opponent.stats.weight;
+
+                        if (this.fighterTypeKey === 'brawler' && type === 'special') {
+                            appliedKbX *= 0.5;
+                            appliedKbY = -kbMultiplier * 0.6 * opponent.stats.weight;
+                        }
+
+                        opponent.vx = appliedKbX;
+                        opponent.vy = appliedKbY;
+                        
+                        updateUI();
+                        
+                        let shakeIntensity = type === 'normal' ? 3 + opponent.percent / 60 : 10 + opponent.percent / 30;
+                        if (isAvengerSpecial) {
+                            shakeIntensity += (this.revengeStock / 6); 
+                        }
+                        const shakeDuration = type === 'normal' ? 6 : 14;
+                        triggerShake(shakeDuration, shakeIntensity);
+                        
+                        const phrases = ["HIT!", "COMBO!", "GREAT!", "AWESOME!", "UNSTOPPABLE!", "GODLIKE!"];
+                        const textIndex = Math.min(this.comboCount - 1, phrases.length - 1);
+                        
+                        if (this.comboCount > 1) {
+                            this.comboTexts.push({
+                                text: `${this.comboCount} ${phrases[textIndex]}`,
+                                x: opponent.x,
+                                y: opponent.y - 20,
+                                life: 1.5
+                            });
+                        }
+                        
+                        const extraParticles = this.comboCount * 2;
+
+                        if (type === 'normal') {
+                            createHitEffect(opponent.x + 15, opponent.y + 20, 'spark');
+                            createParticles(opponent.x + 15, opponent.y + 20, opponent.color, 12 + extraParticles);
+                        } else {
+                            createHitEffect(opponent.x + 15, opponent.y + 20, 'blast');
+                            const particleCount = isAvengerSpecial ? 20 + this.revengeStock / 2 : 20;
+                            createParticles(opponent.x + 15, opponent.y + 20, '#fff', particleCount + extraParticles, 3);
+                            createParticles(opponent.x + 15, opponent.y + 20, opponent.color, (particleCount * 0.75) + extraParticles, 4);
+                        }
+
+                        if (isAvengerSpecial) {
+                            this.revengeStock = 0;
+                            updateUI();
+                        }
+                    } else {
+                        if (isAvengerSpecial) {
+                            this.revengeStock = 0;
+                            updateUI();
+                        }
                     }
                 }
             }
 
             respawn() {
+                this.stocks--;
                 this.x = canvas.width / 2 + (this === p1 ? -100 : 100);
                 this.y = 100;
                 this.vx = 0;
                 this.vy = 0;
                 this.percent = 0;
+                this.isShielding = false;
+                this.shield = 100;
+                this.shieldBreakTimer = 0;
+                this.releaseLedge(); 
+                this.ledgeCooldown = 0;
+                this.revengeStock = 0; 
+                this.zonerLaserAngle = 0;
+                this.zonerHitCycles = [false, false, false];
+                this.normalCooldown = 0;
+                this.specialCooldown = 0;
+                this.normalAnimTimer = 0;
+
+                this.adaptLevel = 0;
+                this.playerNormalAtkTracker = 0;
+                this.playerSpecialAtkTracker = 0;
+                this.playerJumpTracker = 0;
+                this.playerShieldTracker = 0;
+
+                this.comboCount = 0;
+                this.comboTimer = 0;
+                this.comboTexts = [];
+
+                const opponent = this === p1 ? p2 : p1;
+                if (opponent) {
+                    opponent.comboCount = 0;
+                    opponent.comboTimer = 0;
+                    opponent.comboTexts = [];
+                }
+
                 updateUI();
-                showKO();
+                triggerShake(25, 14);
+
+                if (this.stocks <= 0 && selectedMode !== 'training') {
+                    endGame(this === p1 ? p2 : p1);
+                } else {
+                    showKO();
+                }
             }
 
             draw() {
@@ -328,72 +1774,651 @@
                     ctx.fillRect(this.x - this.vx, this.y, this.width, this.height);
                 }
 
-                // Body
+                // Body 
+                ctx.save();
                 ctx.fillStyle = this.color;
                 ctx.shadowBlur = 15;
                 ctx.shadowColor = this.color;
-                ctx.fillRect(this.x, this.y, this.width, this.height);
+                
+                if (this.shieldBreakTimer > 0 && Math.floor(Date.now() / 100) % 2 === 0) {
+                    ctx.fillStyle = '#f43f5e'; 
+                }
+
+                const radius = 6;
+                ctx.beginPath();
+                ctx.moveTo(this.x + radius, this.y);
+                ctx.lineTo(this.x + this.width - radius, this.y);
+                ctx.quadraticCurveTo(this.x + this.width, this.y, this.x + this.width, this.y + radius);
+                ctx.lineTo(this.x + this.width, this.y + this.height - radius);
+                ctx.quadraticCurveTo(this.x + this.width, this.y + this.height, this.x + this.width - radius, this.y + this.height);
+                ctx.lineTo(this.x + radius, this.y + this.height);
+                ctx.quadraticCurveTo(this.x, this.y + this.height, this.x, this.y + this.height - radius);
+                ctx.lineTo(this.x, this.y + radius);
+                ctx.quadraticCurveTo(this.x, this.y, this.x + radius, this.y);
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+                ctx.lineWidth = 1;
+                ctx.strokeRect(this.x + 2, this.y + 2, this.width - 4, this.height - 4);
+
+                // コアエネルギーコア
+                ctx.save();
+                const coreX = this.x + this.width / 2;
+                const coreY = this.y + this.height / 2;
+                const speedMult = 1 + (this.percent / 30);
+                const pulse = Math.abs(Math.sin(Date.now() * 0.005 * speedMult));
+                ctx.fillStyle = '#ffffff';
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = '#ffffff';
+                ctx.globalAlpha = 0.4 + pulse * 0.6;
+                ctx.beginPath();
+                ctx.arc(coreX, coreY, 3 + (this.percent / 100) * 2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
 
                 // Eyes
-                ctx.fillStyle = '#fff';
-                const eyeX = this.facing === 1 ? this.x + 20 : this.x + 5;
+                ctx.fillStyle = (this.shieldBreakTimer > 0) ? '#000000' : '#fff'; 
+                ctx.shadowBlur = 0;
+                let lookDirection = this.facing;
+                if (this.isLedgeHanging) {
+                    lookDirection = (this.x < stage.main.x + stage.main.w / 2) ? 1 : -1;
+                }
+                const eyeX = lookDirection === 1 ? this.x + 20 : this.x + 5;
                 ctx.fillRect(eyeX, this.y + 10, 5, 5);
+
+                // Shield
+                if (this.isShielding && this.shield > 0) {
+                    ctx.save();
+                    ctx.shadowBlur = 10;
+                    ctx.shadowColor = '#ffffff';
+                    
+                    const shieldRadius = 25 + (this.shield / 100) * 15;
+                    const shieldGradient = ctx.createRadialGradient(
+                        this.x + this.width/2, this.y + this.height/2, 5,
+                        this.x + this.width/2, this.y + this.height/2, shieldRadius
+                    );
+                    
+                    const baseShieldColor = (this === p1) ? 'rgba(255, 71, 87,' : 'rgba(0, 210, 211,';
+                    shieldGradient.addColorStop(0, `${baseShieldColor} 0.15)`);
+                    shieldGradient.addColorStop(0.7, `${baseShieldColor} 0.45)`);
+                    shieldGradient.addColorStop(1, 'rgba(255, 255, 255, 0.9)');
+
+                    ctx.fillStyle = shieldGradient;
+                    ctx.beginPath();
+                    ctx.arc(this.x + this.width/2, this.y + this.height/2, shieldRadius, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.strokeStyle = (this === p1) ? '#ff4757' : '#00d2d3';
+                    ctx.lineWidth = 1;
+                    ctx.setLineDash([4, 6]);
+                    ctx.beginPath();
+                    ctx.arc(this.x + this.width/2, this.y + this.height/2, shieldRadius + 4, 0, Math.PI * 2);
+                    ctx.stroke();
+
+                    ctx.restore();
+                }
+
+                // Break stars
+                if (this.shieldBreakTimer > 0) {
+                    ctx.save();
+                    ctx.fillStyle = '#facc15';
+                    ctx.shadowBlur = 5;
+                    ctx.shadowColor = '#facc15';
+                    const angle = (Date.now() / 200);
+                    const starX1 = this.x + this.width/2 + Math.cos(angle) * 15;
+                    const starY1 = this.y - 10 + Math.sin(angle) * 4;
+                    const starX2 = this.x + this.width/2 + Math.cos(angle + Math.PI) * 15;
+                    const starY2 = this.y - 10 + Math.sin(angle + Math.PI) * 4;
+                    
+                    ctx.fillRect(starX1 - 2, starY1 - 2, 4, 4);
+                    ctx.fillRect(starX2 - 2, starY2 - 2, 4, 4);
+                    ctx.restore();
+                }
+
+                // Combo Text
+                for (let t of this.comboTexts) {
+                    ctx.save();
+                    ctx.globalAlpha = Math.max(0, t.life);
+                    ctx.fillStyle = this.color;
+                    ctx.font = 'bold 22px Arial, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.shadowBlur = 10;
+                    ctx.shadowColor = this.color;
+                    ctx.fillText(t.text, t.x + 15, t.y);
+                    
+                    ctx.strokeStyle = '#fff';
+                    ctx.lineWidth = 1;
+                    ctx.strokeText(t.text, t.x + 15, t.y);
+                    ctx.restore();
+                }
+
+                // 崖ハングタイマー
+                if (this.isLedgeHanging) {
+                    ctx.save();
+                    const centerX = this.x + this.width / 2;
+                    const centerY = this.y + this.height / 2;
+                    const ringRadius = 22;
+                    const startAngle = -Math.PI / 2;
+                    const remainingRatio = Math.max(0, 1 - (this.ledgeGrabDuration / this.maxLedgeGrabTime));
+                    const endAngle = startAngle + (Math.PI * 2 * remainingRatio);
+
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.arc(centerX, centerY, ringRadius, 0, Math.PI * 2);
+                    ctx.stroke();
+
+                    ctx.strokeStyle = this.color;
+                    if (remainingRatio < 0.35 && Math.floor(Date.now() / 100) % 2 === 0) {
+                        ctx.strokeStyle = '#ff4757'; 
+                    }
+                    ctx.shadowBlur = 10;
+                    ctx.shadowColor = ctx.strokeStyle;
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.arc(centerX, centerY, ringRadius, startAngle, endAngle);
+                    ctx.stroke();
+                    ctx.restore();
+                }
 
                 // Attack Visuals
                 if (this.isAttacking) {
-                    ctx.lineWidth = 4;
-                    if (this.attackType === 'normal') {
-                        // Normal attack arc
-                        ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+                    ctx.save();
+                    const myCenterX = this.x + this.width/2;
+                    const myCenterY = this.y + this.height/2;
+
+                    if (this.fighterTypeKey === 'avenger' && this.attackType === 'special') {
+                        const finalRange = this.stats.special.range * (1 + Math.floor(this.revengeStock / 20) * 0.20);
                         ctx.beginPath();
-                        const arcX = this.facing === 1 ? this.x + this.width : this.x;
-                        ctx.arc(arcX, this.y + 20, 40, -Math.PI/3, Math.PI/3, this.facing === -1);
-                        ctx.stroke();
-                    } else {
-                        // Special attack: Energy burst
-                        ctx.strokeStyle = this.color;
-                        ctx.shadowBlur = 25;
-                        ctx.beginPath();
-                        const arcX = this.facing === 1 ? this.x + this.width : this.x;
-                        ctx.moveTo(arcX, this.y - 10);
-                        ctx.lineTo(arcX + 80 * this.facing, this.y + 20);
-                        ctx.lineTo(arcX, this.y + 50);
-                        ctx.stroke();
+                        ctx.arc(myCenterX, myCenterY, finalRange, 0, Math.PI * 2);
                         
-                        // Ring around body
+                        let radGrad = ctx.createRadialGradient(myCenterX, myCenterY, 5, myCenterX, myCenterY, finalRange);
+                        radGrad.addColorStop(0, 'rgba(255, 255, 255, 0.05)');
+                        radGrad.addColorStop(0.8, 'rgba(255, 71, 87, 0.2)');
+                        radGrad.addColorStop(1, '#ff4757');
+                        
+                        ctx.fillStyle = radGrad;
+                        ctx.strokeStyle = '#ff3f34';
+                        ctx.lineWidth = 3;
+                        ctx.shadowBlur = 30;
+                        ctx.shadowColor = '#ff4757';
+                        ctx.fill();
+                        ctx.stroke();
+                    } else if (this.fighterTypeKey === 'heavy' && this.attackType === 'special') {
                         ctx.beginPath();
-                        ctx.arc(this.x + 15, this.y + 20, 45, 0, Math.PI * 2);
-                        ctx.strokeStyle = 'white';
-                        ctx.lineWidth = 2;
+                        ctx.arc(myCenterX, myCenterY, this.stats.special.range, 0, Math.PI * 2);
+                        
+                        let radGrad = ctx.createRadialGradient(myCenterX, myCenterY, 5, myCenterX, myCenterY, this.stats.special.range);
+                        radGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+                        radGrad.addColorStop(0.85, 'rgba(250, 204, 21, 0.15)');
+                        radGrad.addColorStop(1, this.color);
+                        ctx.fillStyle = radGrad;
+                        ctx.strokeStyle = this.color;
+                        ctx.lineWidth = 3;
+                        ctx.shadowBlur = 20;
+                        ctx.shadowColor = this.color;
+                        ctx.fill();
+                        ctx.stroke();
+
+                        if (Math.random() < 0.3) {
+                            createParticles(myCenterX, myCenterY, '#ffffff', 4, 3);
+                        }
+                    } else if (this.fighterTypeKey === 'zoner') {
+                        // ZONER専用なぎ払いビジュアル描画
+                        if (this.attackType === 'normal') {
+                            const range = this.stats.normal.range;
+                            const endX = myCenterX + Math.cos(this.zonerLaserAngle) * range;
+                            const endY = myCenterY + Math.sin(this.zonerLaserAngle) * range;
+
+                            ctx.save();
+                            ctx.shadowBlur = 20;
+                            ctx.shadowColor = this.color;
+                            ctx.strokeStyle = this.color;
+                            ctx.lineWidth = 6;
+                            ctx.beginPath();
+                            ctx.moveTo(myCenterX, myCenterY);
+                            ctx.lineTo(endX, endY);
+                            ctx.stroke();
+
+                            ctx.strokeStyle = '#ffffff';
+                            ctx.lineWidth = 2;
+                            ctx.beginPath();
+                            ctx.moveTo(myCenterX, myCenterY);
+                            ctx.lineTo(endX, endY);
+                            ctx.stroke();
+                            ctx.restore();
+                        } else {
+                            // 必殺技：極太次元断絶レーザー
+                            const startX = this.facing === 1 ? this.x + this.width : 0;
+                            const width = this.facing === 1 ? canvas.width - startX : this.x;
+                            
+                            ctx.save();
+                            ctx.globalAlpha = 0.2 + Math.abs(Math.sin(Date.now() * 0.025)) * 0.25;
+                            let grad = ctx.createLinearGradient(this.facing === 1 ? startX : this.x, 0, this.facing === 1 ? canvas.width : 0, 0);
+                            if (this.facing === 1) {
+                                grad.addColorStop(0, this.color);
+                                grad.addColorStop(0.5, this.color);
+                                grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                            } else {
+                                grad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+                                grad.addColorStop(0.5, this.color);
+                                grad.addColorStop(1, this.color);
+                            }
+                            
+                            ctx.fillStyle = grad;
+                            ctx.fillRect(this.facing === 1 ? startX : 0, 0, width, canvas.height);
+                            
+                            ctx.strokeStyle = '#ffffff';
+                            ctx.lineWidth = 8;
+                            ctx.shadowBlur = 35;
+                            ctx.shadowColor = this.color;
+                            ctx.beginPath();
+                            ctx.moveTo(this.facing === 1 ? this.x + this.width : this.x, 0);
+                            ctx.lineTo(this.facing === 1 ? this.x + this.width : this.x, canvas.height);
+                            ctx.stroke();
+                            ctx.restore();
+                        }
+                    } else if (this.fighterTypeKey === 'brawler' && this.attackType === 'special') {
+                        ctx.beginPath();
+                        ctx.moveTo(myCenterX - 15, this.y + this.height);
+                        ctx.lineTo(myCenterX, this.y - 40);
+                        ctx.lineTo(myCenterX + 15, this.y + this.height);
+                        ctx.closePath();
+
+                        let fillGrad = ctx.createLinearGradient(myCenterX, this.y + this.height, myCenterX, this.y - 40);
+                        fillGrad.addColorStop(0, 'rgba(255, 71, 87, 0)');
+                        fillGrad.addColorStop(0.7, 'rgba(255, 71, 87, 0.4)');
+                        fillGrad.addColorStop(1, '#ffffff');
+                        ctx.fillStyle = fillGrad;
+                        ctx.shadowBlur = 20;
+                        ctx.shadowColor = this.color;
+                        ctx.fill();
+                    } else {
+                        const range = this.stats[this.attackType].range;
+                        ctx.strokeStyle = this.attackType === 'special' ? this.color : 'rgba(255,255,255,0.85)';
+                        ctx.shadowBlur = this.attackType === 'special' ? 25 : 8;
+                        ctx.shadowColor = this.color;
+                        ctx.lineWidth = this.attackType === 'special' ? 6 : 3;
+                        ctx.beginPath();
+                        ctx.arc(this.facing === 1 ? this.x + this.width : this.x, this.y + 20, range/2, -Math.PI/2, Math.PI/2, this.facing === -1);
                         ctx.stroke();
                     }
+                    ctx.restore();
                 }
 
                 ctx.restore();
             }
+
+            drawOffscreenIndicator() {
+                const padding = 28;
+                let isOffscreen = false;
+                let indX = this.x + this.width / 2;
+                let indY = this.y + this.height / 2;
+
+                if (this.x + this.width < 0) {
+                    indX = padding;
+                    isOffscreen = true;
+                } else if (this.x > canvas.width) {
+                    indX = canvas.width - padding;
+                    isOffscreen = true;
+                }
+
+                if (this.y + this.height < 0) {
+                    indY = padding + 15;
+                    isOffscreen = true;
+                } else if (this.y > canvas.height) {
+                    indY = canvas.height - padding;
+                    isOffscreen = true;
+                }
+
+                if (isOffscreen) {
+                    ctx.save();
+                    const centerX = this.x + this.width / 2;
+                    const centerY = this.y + this.height / 2;
+                    const angle = Math.atan2(centerY - indY, centerX - indX);
+
+                    ctx.shadowBlur = 10;
+                    ctx.shadowColor = this.color;
+                    ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+                    ctx.strokeStyle = this.color;
+                    ctx.lineWidth = 3;
+
+                    ctx.beginPath();
+                    ctx.arc(indX, indY, 20, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.shadowBlur = 0;
+
+                    ctx.fillStyle = this.color;
+                    ctx.beginPath();
+                    ctx.moveTo(indX + Math.cos(angle) * 26, indY + Math.sin(angle) * 26);
+                    ctx.lineTo(indX + Math.cos(angle + 0.5) * 16, indY + Math.sin(angle + 0.5) * 16);
+                    ctx.lineTo(indX + Math.cos(angle - 0.5) * 16, indY + Math.sin(angle - 0.5) * 16);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = 'bold 11px Arial, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(`${Math.floor(this.percent)}%`, indX, indY);
+
+                    ctx.restore();
+                }
+            }
         }
 
-        let p1, p2;
+        function triggerShake(duration, intensity) {
+            screenShake.timer = duration;
+            screenShake.intensity = intensity;
+        }
+
+        function drawCyberBackground() {
+            ctx.save();
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+            for (let i = 0; i < cyberParticles.length; i++) {
+                let p = cyberParticles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+
+                if (p.x < 0) p.x = canvas.width;
+                if (p.x > canvas.width) p.x = 0;
+                if (p.y < 0) p.y = canvas.height;
+
+                ctx.fillStyle = `rgba(148, 163, 184, ${p.alpha})`;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        function generateColorPaletteUI(playerNum, fighterKey) {
+            const container = document.getElementById(`p${playerNum}-color-palette`);
+            container.innerHTML = '';
+            
+            const palettes = FIGHTER_TYPES[fighterKey].palettes;
+            const currentSelectedColor = playerNum === 1 ? selectedP1Color : selectedP2Color;
+            let activeColor = currentSelectedColor;
+            
+            if (!palettes.includes(currentSelectedColor)) {
+                activeColor = palettes[0];
+                if (playerNum === 1) selectedP1Color = activeColor;
+                else selectedP2Color = activeColor;
+            }
+
+            palettes.forEach((color, idx) => {
+                const bubble = document.createElement('div');
+                bubble.className = `color-bubble ${color === activeColor ? 'selected' : ''}`;
+                bubble.style.backgroundColor = color;
+                bubble.style.setProperty('--bubble-glow-color', color);
+                
+                bubble.onclick = () => {
+                    container.querySelectorAll('.color-bubble').forEach(b => b.classList.remove('selected'));
+                    bubble.classList.add('selected');
+                    
+                    if (playerNum === 1) {
+                        selectedP1Color = color;
+                        document.documentElement.style.setProperty('--p1-color', color);
+                    } else {
+                        selectedP2Color = color;
+                        document.documentElement.style.setProperty('--p2-color', color);
+                    }
+                };
+                container.appendChild(bubble);
+            });
+
+            if (playerNum === 1) {
+                document.documentElement.style.setProperty('--p1-color', selectedP1Color);
+            } else {
+                document.documentElement.style.setProperty('--p2-color', selectedP2Color);
+            }
+        }
+
+        function updateInfoPanel(playerNum, fighterKey) {
+            const panel = document.getElementById(`p${playerNum}-info-panel`);
+            const info = FIGHTER_TYPES[fighterKey];
+            panel.innerHTML = `
+                <p style="margin-bottom: 6px;"><strong>【特性】</strong> ${info.passiveText}</p>
+                <p><strong>【必殺技】</strong> ${info.specialText}</p>
+            `;
+        }
+
+        function selectFighter(playerNum, fighterKey) {
+            if (playerNum === 1) {
+                selectedP1Type = fighterKey;
+                document.querySelectorAll('.p1-f-btn').forEach(btn => btn.classList.remove('selected'));
+                const activeBtn = document.querySelector(`.p1-f-btn[data-fighter="${fighterKey}"]`);
+                activeBtn.classList.add('selected');
+                
+                const fColor = FIGHTER_TYPES[fighterKey].color;
+                activeBtn.style.setProperty('--character-selected-color', fColor);
+                activeBtn.style.setProperty('--character-selected-color-alpha', `${fColor}33`);
+
+                p1FighterNameEl.textContent = FIGHTER_TYPES[fighterKey].name;
+            } else {
+                selectedP2Type = fighterKey;
+                document.querySelectorAll('.p2-f-btn').forEach(btn => btn.classList.remove('selected'));
+                const activeBtn = document.querySelector(`.p2-f-btn[data-fighter="${fighterKey}"]`);
+                activeBtn.classList.add('selected');
+                
+                const fColor = FIGHTER_TYPES[fighterKey].color;
+                activeBtn.style.setProperty('--character-selected-color', fColor);
+                activeBtn.style.setProperty('--character-selected-color-alpha', `${fColor}33`);
+
+                p2FighterNameEl.textContent = FIGHTER_TYPES[fighterKey].name;
+            }
+
+            generateColorPaletteUI(playerNum, fighterKey);
+            updateInfoPanel(playerNum, fighterKey);
+        }
+
+        function selectMode(mode) {
+            selectedMode = mode;
+            document.getElementById('mode-vs-btn').classList.toggle('selected', mode === 'vs');
+            document.getElementById('mode-tr-btn').classList.toggle('selected', mode === 'training');
+
+            const diffSection = document.getElementById('cpu-difficulty-section');
+            if (mode === 'training') {
+                diffSection.style.opacity = '0.25';
+                diffSection.style.pointerEvents = 'none';
+            } else {
+                diffSection.style.opacity = '1';
+                diffSection.style.pointerEvents = 'auto';
+            }
+        }
+
+        function selectCpuDifficulty(difficulty) {
+            selectedCpuDifficulty = difficulty;
+            document.getElementById('diff-easy-btn').classList.toggle('selected', difficulty === 'easy');
+            document.getElementById('diff-normal-btn').classList.toggle('selected', difficulty === 'normal');
+            document.getElementById('diff-hard-btn').classList.toggle('selected', difficulty === 'hard');
+        }
+
+        function selectStage(stg) {
+            selectedStage = stg;
+            document.getElementById('stage-flat-btn').classList.toggle('selected', stg === 'flat');
+            document.getElementById('stage-arena-btn').classList.toggle('selected', stg === 'arena');
+
+            const desc = document.getElementById('stage-description');
+            if (stg === 'arena') {
+                stage.platforms = [
+                    { x: 180, y: 240, w: 120, h: 8 },
+                    { x: 500, y: 240, w: 120, h: 8 }
+                ];
+                desc.innerHTML = `<strong>BATTLE ARENA</strong><br>左右にすり抜け可能な空中足場が設置された空中戦向けステージ。`;
+            } else {
+                stage.platforms = [];
+                desc.innerHTML = `<strong>FLAT STAGE</strong><br>オーソドックスで平坦な足場。純粋な実力勝負に適しています。`;
+            }
+        }
 
         function startGame() {
-            p1 = new Fighter(200, 300, '#38bdf8');
-            p2 = new Fighter(570, 300, '#fb7185', true);
+            ledgeOccupants.left = null;
+            ledgeOccupants.right = null;
+
+            p1 = new Fighter(200, 300, selectedP1Type, selectedP1Color);
+            
+            if (selectedMode === 'training') {
+                p2 = new Fighter(570, 300, selectedP2Type, selectedP2Color, true, true); 
+                p2LabelEl.textContent = "SANDBAG";
+                p2PercentEl.style.color = '#fff';
+                resetTrainingBtn.classList.remove('hidden'); 
+                document.getElementById('cpu-adapt-level').classList.remove('active');
+            } else {
+                p2 = new Fighter(570, 300, selectedP2Type, selectedP2Color, true, false); 
+                p2LabelEl.textContent = "CPU (P2)";
+                resetTrainingBtn.classList.add('hidden');
+                
+                const adaptUI = document.getElementById('cpu-adapt-level');
+                adaptUI.classList.add('active');
+                adaptUI.textContent = "ADAPT: 0%";
+                adaptUI.style.color = '#00d2d3';
+                adaptUI.style.textShadow = '0 0 8px rgba(0, 210, 211, 0.3)';
+            }
+            
             particles = [];
             hitEffects = [];
+            initCyberParticles();
             gameActive = true;
+            isPaused = false;
+            
             updateUI();
-            document.getElementById('start-screen').classList.add('hidden');
-            document.getElementById('result-screen').classList.add('hidden');
-            requestAnimationFrame(gameLoop);
+            
+            menuScreen.classList.add('hidden');
+            resultScreen.classList.add('hidden');
+            pauseScreen.classList.add('hidden');
+            quickMenuBtn.classList.remove('hidden');
+            
+            if (animationId) cancelAnimationFrame(animationId);
+            gameLoop();
+        }
+
+        function togglePause() {
+            if (!gameActive) return;
+            isPaused = !isPaused;
+            if (isPaused) {
+                pauseScreen.classList.remove('hidden');
+            } else {
+                pauseScreen.classList.add('hidden');
+                gameLoop();
+            }
+        }
+
+        function resetTraining() {
+            if (selectedMode !== 'training') return;
+            p1.resetPosition();
+            p2.resetPosition();
+            ledgeOccupants.left = null;
+            ledgeOccupants.right = null;
+            updateUI();
+            if (isPaused) togglePause(); 
+        }
+
+        function endGame(winner) {
+            gameActive = false;
+            quickMenuBtn.classList.add('hidden');
+            resultScreen.classList.remove('hidden');
+
+            document.getElementById('rematch-btn').classList.remove('hidden');
+            if (selectedMode === 'training') {
+                document.getElementById('winner-text').textContent = "TRAINING FINISHED";
+            } else {
+                document.getElementById('winner-text').textContent = winner === p1 ? "PLAYER 1 WINS!" : "CPU WINS!";
+            }
+        }
+
+        function backToMenu() {
+            ledgeOccupants.left = null;
+            ledgeOccupants.right = null;
+            resultScreen.classList.add('hidden');
+            pauseScreen.classList.add('hidden');
+            quickMenuBtn.classList.add('hidden');
+            menuScreen.classList.remove('hidden');
+            gameActive = false;
+            isPaused = false;
         }
 
         function updateUI() {
             p1PercentEl.textContent = `${Math.floor(p1.percent)}%`;
             p2PercentEl.textContent = `${Math.floor(p2.percent)}%`;
-            const p1Red = Math.min(255, p1.percent * 2);
+            
+            if (p1.percent >= 100) p1InfoCard.classList.add('danger');
+            else p1InfoCard.classList.remove('danger');
+
+            if (p2.percent >= 100 && selectedMode !== 'training') p2InfoCard.classList.add('danger');
+            else p2InfoCard.classList.remove('danger');
+
+            if (selectedMode === 'training') {
+                p1StocksEl.textContent = '⭐'.repeat(Math.max(0, p1.stocks));
+                p2StocksEl.textContent = '∞';
+            } else {
+                p1StocksEl.textContent = '⭐'.repeat(Math.max(0, p1.stocks));
+                p2StocksEl.textContent = '⭐'.repeat(Math.max(0, p2.stocks));
+            }
+
+            // AVENGER専用リベンジゲージUI更新
+            if (p1.fighterTypeKey === 'avenger') {
+                p1RevengeContainer.classList.add('active');
+                p1RevengeBar.style.transform = `scaleX(${p1.revengeStock / 150})`;
+            } else {
+                p1RevengeContainer.classList.remove('active');
+            }
+
+            if (p2.fighterTypeKey === 'avenger') {
+                p2RevengeContainer.classList.add('active');
+                p2RevengeBar.style.transform = `scaleX(${p2.revengeStock / 150})`;
+            } else {
+                p2RevengeContainer.classList.remove('active');
+            }
+            
+            // ウルトの秒数カウントUI更新
+            updateUltStatus(p1, 'p1');
+            updateUltStatus(p2, 'p2');
+
+            // 共通クールダウンバーの同期
+            updateCooldownBar(p1, 'p1');
+            updateCooldownBar(p2, 'p2');
+
+            const p1Red = Math.min(255, p1.percent * 2.5);
             p1PercentEl.style.color = `rgb(255, ${255-p1Red}, ${255-p1Red})`;
-            const p2Red = Math.min(255, p2.percent * 2);
+            const p2Red = Math.min(255, p2.percent * 2.5);
             p2PercentEl.style.color = `rgb(255, ${255-p2Red}, ${255-p2Red})`;
+        }
+
+        // ウルトクールダウンを秒数カウントのみに設定する関数
+        function updateUltStatus(fighter, id) {
+            const ultEl = document.getElementById(`${id}-ult-status`);
+            if (!ultEl) return;
+            
+            if (fighter.specialCooldown > 0) {
+                ultEl.className = "ult-status charging";
+                const secs = (fighter.specialCooldown / 60).toFixed(1);
+                ultEl.textContent = `${secs}s`; // 秒数カウントだけを表示
+            } else {
+                ultEl.className = "ult-status ready";
+                ultEl.textContent = "READY"; // チャージ完了時のシンプルなREADY表記
+            }
+        }
+
+        function updateCooldownBar(fighter, id) {
+            const bar = document.getElementById(`${id}-cooldown-bar`);
+            const container = bar.parentElement;
+
+            const normalCd = fighter.stats.normal.cd;
+            const specialCd = fighter.stats.special.cd;
+
+            if (fighter.specialCooldown > 0) {
+                container.classList.add('active');
+                const progress = fighter.specialCooldown / specialCd;
+                bar.style.transform = `scaleX(${progress})`;
+                bar.style.backgroundColor = fighter.color;
+            } else {
+                container.classList.remove('active');
+                bar.style.transform = `scaleX(0)`;
+            }
         }
 
         function showKO() {
@@ -428,48 +2453,140 @@
             });
         }
 
+        // Key listeners
         const keys = {};
         window.addEventListener('keydown', e => {
             keys[e.code] = true;
             if (!gameActive) return;
-            if (e.code === 'ArrowUp') p1.jump();
-            if (e.code === 'KeyZ') p1.attack('normal');
-            if (e.code === 'KeyX') p1.attack('special');
+            
+            if(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].indexOf(e.code) > -1) {
+                e.preventDefault();
+            }
+
+            if (e.code === 'Escape') {
+                e.preventDefault();
+                togglePause();
+            }
+
+            if (e.code === 'KeyR' && selectedMode === 'training') {
+                resetTraining();
+            }
+
+            if (isPaused) return;
+
+            // CPU学習システム：プレイヤーの行動カウンタ更新
+            if (p2 && p2.isCPU && selectedMode !== 'training') {
+                if (e.code === 'KeyW' || e.code === 'ArrowUp') p2.trackPlayerAction('jump');
+                if (e.code === 'KeyJ') p2.trackPlayerAction('normal'); // Jキーのみ記録
+                if (e.code === 'KeyL') p2.trackPlayerAction('special');
+            }
+
+            if (e.code === 'KeyW' || e.code === 'ArrowUp') {
+                p1.jump();
+            }
+            // 通常攻撃を J キーのみに限定！
+            if (e.code === 'KeyJ') {
+                p1.attack('normal');
+            }
+            // L for special attack
+            if (e.code === 'KeyL') {
+                p1.attack('special');
+            }
         });
         window.addEventListener('keyup', e => keys[e.code] = false);
 
         function handleInput() {
-            if (keys['ArrowLeft']) {
-                p1.vx -= 1.2;
+            if (isPaused) return;
+
+            // Shield key handler
+            if ((keys['KeyS'] || keys['ArrowDown']) && p1.shieldBreakTimer === 0 && !p1.isAttacking) {
+                p1.isShielding = true;
+                if (p2 && p2.isCPU && selectedMode !== 'training') p2.trackPlayerAction('shield');
+            } else {
+                p1.isShielding = false;
+            }
+
+            if (p1.isShielding || p1.isLedgeHanging) return;
+
+            const moveSpeed = 1.2 * p1.stats.speed;
+            if (keys['KeyA'] || keys['ArrowLeft']) {
+                p1.vx -= moveSpeed;
                 p1.facing = -1;
             }
-            if (keys['ArrowRight']) {
-                p1.vx += 1.2;
+            if (keys['KeyD'] || keys['ArrowRight']) {
+                p1.vx += moveSpeed;
                 p1.facing = 1;
             }
         }
 
         function gameLoop() {
-            if (!gameActive) return;
+            if (!gameActive || isPaused) return;
 
             ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-            // Draw Stage
-            ctx.fillStyle = '#334155';
-            ctx.shadowBlur = 20;
-            ctx.shadowColor = '#000';
-            ctx.fillRect(STAGE_X, STAGE_Y, STAGE_W, STAGE_H);
-            ctx.fillStyle = '#475569';
-            ctx.fillRect(STAGE_X, STAGE_Y, STAGE_W, 4);
+            ctx.save();
+            if (screenShake.timer > 0) {
+                const dx = (Math.random() - 0.5) * screenShake.intensity;
+                const dy = (Math.random() - 0.5) * screenShake.intensity;
+                ctx.translate(dx, dy);
+                screenShake.timer--;
+            }
+
+            // 1. Draw Stages & Background
+            drawCyberBackground();
+
+            ctx.save();
+            ctx.shadowBlur = 25;
+            ctx.shadowColor = '#6366f1';
+            ctx.fillStyle = 'rgba(30, 41, 59, 0.9)';
+            ctx.strokeStyle = '#6366f1';
+            ctx.lineWidth = 2;
+            ctx.fillRect(stage.main.x, stage.main.y, stage.main.w, stage.main.h);
+            ctx.strokeRect(stage.main.x, stage.main.y, stage.main.w, stage.main.h);
+            
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+            ctx.lineWidth = 1;
+            for (let xOff = stage.main.x + 20; xOff < stage.main.x + stage.main.w; xOff += 20) {
+                ctx.beginPath();
+                ctx.moveTo(xOff, stage.main.y);
+                ctx.lineTo(xOff, stage.main.y + stage.main.h);
+                ctx.stroke();
+            }
+
+            ctx.fillStyle = '#818cf8';
+            ctx.fillRect(stage.main.x, stage.main.y, stage.main.w, 4);
+            ctx.restore();
+
+            if (selectedStage === 'arena') {
+                ctx.save();
+                for (let plat of stage.platforms) {
+                    ctx.shadowBlur = 15;
+                    ctx.shadowColor = '#00d2d3';
+                    ctx.fillStyle = 'rgba(30, 41, 59, 0.85)';
+                    ctx.strokeStyle = '#00d2d3';
+                    ctx.lineWidth = 1.5;
+                    ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
+                    ctx.strokeRect(plat.x, plat.y, plat.w, plat.h);
+                    
+                    ctx.fillStyle = '#00d2d3';
+                    ctx.fillRect(plat.x, plat.y, plat.w, 2);
+                }
+                ctx.restore();
+            }
 
             handleInput();
 
+            // 2. Fighters Update & Draw
             [p1, p2].forEach(f => {
                 f.update();
                 f.draw();
             });
 
-            // Hit Effects Drawing
+            [p1, p2].forEach(f => {
+                f.drawOffscreenIndicator();
+            });
+
+            // 3. Hit Effects
             for (let i = hitEffects.length - 1; i >= 0; i--) {
                 const h = hitEffects[i];
                 h.life -= 0.1;
@@ -488,14 +2605,12 @@
                     ctx.moveTo(h.x + 20, h.y - 20); ctx.lineTo(h.x - 20, h.y + 20);
                     ctx.stroke();
                 } else {
-                    // Large Blast Flash
                     ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
                     ctx.shadowBlur = 40;
                     ctx.shadowColor = '#fff';
-                    // Cross shape
                     ctx.fillRect(h.x - 50 * h.life, h.y - 2, 100 * h.life, 4);
                     ctx.fillRect(h.x - 2, h.y - 50 * h.life, 4, 100 * h.life);
-                    // Circle flash
+                    
                     ctx.beginPath();
                     ctx.arc(h.x, h.y, 40 * (1 - h.life), 0, Math.PI * 2);
                     ctx.fill();
@@ -503,7 +2618,7 @@
                 ctx.restore();
             }
 
-            // Particles Drawing
+            // 4. Particles
             for (let i = particles.length - 1; i >= 0; i--) {
                 const p = particles[i];
                 p.x += p.vx;
@@ -520,11 +2635,25 @@
                 ctx.restore();
             }
 
-            requestAnimationFrame(gameLoop);
+            ctx.restore();
+
+            animationId = requestAnimationFrame(gameLoop);
         }
 
+        // Global function bindings
+        window.startGame = startGame;
+        window.togglePause = togglePause;
+        window.resetTraining = resetTraining;
+        window.backToMenu = backToMenu;
+        window.selectMode = selectMode;
+        window.selectCpuDifficulty = selectCpuDifficulty;
+        window.selectStage = selectStage;
+        window.selectFighter = selectFighter;
+
         window.onload = () => {
-            ctx.fillStyle = '#1e293b';
+            selectFighter(1, 'brawler');
+            selectFighter(2, 'speedster');
+            ctx.fillStyle = '#0f172a';
             ctx.fillRect(0, 0, canvas.width, canvas.height);
         };
     </script>
